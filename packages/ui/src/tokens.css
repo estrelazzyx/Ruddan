@@ -1,0 +1,139 @@
+/*
+ * Ruddan 设计令牌。颜色、间距、圆角、字号一律从这里取；组件与功能目录里不写具体色值。
+ *
+ * 主题：html[data-theme="light" | "dark"]，由应用按设置与系统偏好写入（FR-OPS）。
+ * 色弱友好：html[data-colorblind="true"] 时 diff 的增删行改用蓝 / 橙（FR-REV-07）。
+ * 文字色在各自背景上的对比度都不低于 4.5:1。
+ */
+
+:root {
+  color-scheme: light;
+
+  /* 表面与文字 */
+  --m-bg: #fff;
+  --m-bg-elevated: #ffffff;
+  --m-bg-sunken: #f5f8f8;
+  --m-bg-panel: #f7f9fa;
+  --m-bg-hover: #ecf1f2;
+  --m-bg-selected: #e5edee;
+  --m-bubble: #e8f4f2;
+  --m-fg: #17232a;
+  --m-fg-muted: #5d6e75;
+  --m-fg-soft: #384951;
+  --m-border: #d9e3e6;
+  --m-hairline: #e6ecee;
+  --m-shadow-menu: 0 10px 35px #10101418, 0 1px 5px #10101409;
+  --m-orange: #bb552c;
+  --m-send-bg: #116e68;
+  --m-send-fg: #fff;
+  --m-card-shadow: 0 1px 3px #10101408;
+  --m-mark-wine: #8c3949;
+  --m-mark-blue: #315dae;
+  --m-mark-purple: #7056a9;
+  --m-mark-teal: #266e65;
+  --m-mark-orange: #995113;
+
+  /* 强调色与语义色 */
+  --m-accent: #0d716c;
+  --m-accent-hover: #095b57;
+  --m-accent-fg: #ffffff;
+  --m-accent-bg: #dbefec;
+  --m-success: #1a7f4b;
+  --m-success-bg: #e3f4e9;
+  --m-warning: #8a5a00;
+  --m-warning-bg: #fff1d6;
+  --m-danger: #b3261e;
+  --m-danger-bg: #fde8e6;
+  --m-info: #1f5fbf;
+  --m-info-bg: #e5effd;
+  --m-focus-ring: #0d716c;
+
+  /* diff */
+  --m-diff-add-bg: #e3f4e9;
+  --m-diff-del-bg: #fde8e6;
+
+  /* 形状 */
+  --m-radius-sm: 6px;
+  --m-radius-md: 8px;
+  --m-radius-lg: 12px;
+
+  /* 间距（4 的倍数） */
+  --m-space-1: 4px;
+  --m-space-2: 8px;
+  --m-space-3: 12px;
+  --m-space-4: 16px;
+  --m-space-5: 24px;
+  --m-space-6: 32px;
+  --m-space-7: 48px;
+  --m-space-8: 64px;
+
+  /* 字体 */
+  --m-font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --m-font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --m-font-size-xs: 12px;
+  --m-font-size-sm: 13px;
+  --m-font-size-md: 14px;
+  --m-font-size-lg: 16px;
+  --m-font-size-xl: 20px;
+
+  /* 手机底部指示条 */
+  --m-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+
+  --m-bg: #101519;
+  --m-bg-elevated: #1c252b;
+  --m-bg-sunken: #141b20;
+  --m-bg-panel: #182025;
+  --m-bg-hover: #202c33;
+  --m-bg-selected: #26333b;
+  --m-bubble: #1b3838;
+  --m-fg: #edf3f5;
+  --m-fg-muted: #a2b1b8;
+  --m-fg-soft: #c6d2d7;
+  --m-border: #2c3b43;
+  --m-hairline: #233037;
+  --m-shadow-menu: 0 16px 40px #0008, 0 1px 8px #0004;
+  --m-card-shadow: 0 1px 4px #0002;
+  --m-orange: #e58e65;
+  --m-send-bg: #7fdfd1;
+  --m-send-fg: #182025;
+
+  --m-accent: #70d8c9;
+  --m-accent-hover: #8deade;
+  --m-accent-fg: #0d1a1c;
+  --m-accent-bg: #1b393a;
+  --m-success: #4cc38a;
+  --m-success-bg: #12331f;
+  --m-warning: #e6b450;
+  --m-warning-bg: #3a2c0c;
+  --m-danger: #ff7b72;
+  --m-danger-bg: #3d1a1a;
+  --m-info: #6cb6ff;
+  --m-info-bg: #14283f;
+  --m-focus-ring: #70d8c9;
+
+  --m-diff-add-bg: #12331f;
+  --m-diff-del-bg: #3d1a1a;
+}
+
+/* 色弱友好：红绿改为蓝橙。 */
+html[data-colorblind='true'] {
+  --m-diff-add-bg: #dce8fd;
+  --m-diff-del-bg: #ffe9d6;
+}
+
+html[data-colorblind='true'][data-theme='dark'] {
+  --m-diff-add-bg: #16283f;
+  --m-diff-del-bg: #3d2a12;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --m-motion-fast: 0ms;
+    --m-motion-base: 0ms;
+  }
+}

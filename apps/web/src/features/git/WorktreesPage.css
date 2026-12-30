@@ -1,0 +1,83 @@
+/* 工作树页：一张表，窄屏上横向滚动。 */
+
+.m-wt { max-width: 72rem; }
+.m-wt__intro { margin: 0; color: var(--m-fg-muted); font-size: var(--m-font-size-sm); }
+
+.m-wt__wrap { max-width: 100%; overflow-x: auto; }
+.m-wt__table { width: 100%; border-collapse: collapse; font-size: var(--m-font-size-sm); }
+.m-wt__table th {
+  padding: var(--m-space-2) var(--m-space-3) var(--m-space-2) 0;
+  color: var(--m-fg-muted);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+.m-wt__table td {
+  padding: var(--m-space-3) var(--m-space-3) var(--m-space-3) 0;
+  vertical-align: top;
+  border-top: 1px solid var(--m-border);
+}
+.m-wt__table code { font-size: var(--m-font-size-xs); overflow-wrap: anywhere; }
+.m-wt__base { display: block; margin-top: 2px; color: var(--m-fg-muted); font-size: var(--m-font-size-xs); }
+.m-wt__num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.m-wt__action { text-align: right; }
+.m-wt__pr { display: block; margin-top: var(--m-space-1); color: var(--m-accent); font-size: var(--m-font-size-xs); }
+
+/* 表头里“清理”两个字只给读屏：按钮自己已经写着了。 */
+.m-wt__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.m-wt .m-page-head, .m-wt__tools { flex-wrap: wrap; gap: var(--m-space-2); }
+.m-wt__tools { display: flex; }
+.m-wt__table td { overflow-wrap: anywhere; }
+.m-wt__table td:first-child { width: 34%; }
+.m-wt__table td:nth-child(2) { width: 23%; }
+.m-wt__path, .m-wt__block {
+  display: block;
+  margin-top: var(--m-space-1);
+  color: var(--m-fg-muted);
+  font-size: var(--m-font-size-xs);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.m-wt__confirm { margin: var(--m-space-3) 0; padding: 0; list-style: none; }
+.m-wt__confirm li { padding: var(--m-space-2) 0; border-bottom: 1px solid var(--m-border); overflow-wrap: anywhere; }
+.m-wt__confirm li div { font-size: var(--m-font-size-sm); margin-top: var(--m-space-1); }
+
+@media (max-width: 45rem) {
+  .m-wt__table, .m-wt__table tbody { display: block; }
+  .m-wt__table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .m-wt__table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "title size" "branch branch" "status action";
+    gap: var(--m-space-2);
+    padding-block: var(--m-space-3);
+    border-top: 1px solid var(--m-border);
+  }
+  .m-wt__table tr td { display: block; padding: 0; border: 0; min-width: 0; }
+  .m-wt__table td:first-child { width: auto; grid-area: title; }
+  .m-wt__table td:nth-child(2) { width: auto; grid-area: branch; }
+  .m-wt__table td:nth-child(3) { grid-area: status; }
+  .m-wt__table td.m-wt__num { grid-area: size; }
+  .m-wt__action { grid-area: action; }
+}
+.m-wt .m-wt__tools { align-items: center; }
+.m-wt .m-wt__wrap { min-width: 0; }
+.m-wt .m-wt__table :is(th,td) { border-color: var(--m-hairline); line-height: 1.6; }
+.m-wt .m-wt__table th { font-size: 13px; font-weight: 530; }
+.m-wt .m-wt__table td:first-child a {
+  color: var(--m-fg); text-underline-offset: 3px; font-size: 14px; font-weight: 530; text-decoration: none;
+}
+.m-wt .m-wt__table td:first-child a:hover { text-decoration: underline; }
+.m-wt__intro { line-height: 1.65; }

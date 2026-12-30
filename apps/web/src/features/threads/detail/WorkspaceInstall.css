@@ -1,0 +1,63 @@
+.m-install,
+.m-install__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--m-space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.m-install {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--m-border);
+  padding-bottom: var(--m-space-2);
+  color: var(--m-fg-muted);
+  font-size: var(--m-font-size-sm);
+}
+
+.m-install > span {
+  flex: 1 1 15rem;
+  overflow-wrap: anywhere;
+}
+
+.m-install[data-install='pending-approval'] > span,
+.m-install[data-install='running'] > span {
+  color: var(--m-fg);
+}
+
+.m-install[data-install='failed'] > span,
+.m-install[data-install='error'] > span,
+.m-install[data-install='unavailable'] > span {
+  color: var(--m-danger);
+}
+
+.m-install-dialog dl,
+.m-install-dialog dd,
+.m-install-dialog pre,
+.m-install-dialog p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.m-install-dialog dt {
+  margin-bottom: var(--m-space-1);
+  color: var(--m-fg-muted);
+  font-size: var(--m-font-size-sm);
+}
+
+.m-install-dialog dd {
+  margin-bottom: var(--m-space-3);
+}
+
+.m-install-dialog pre {
+  padding: var(--m-space-3);
+  border: 1px solid var(--m-border);
+  border-radius: var(--m-radius-md);
+  white-space: pre-wrap;
+  unicode-bidi: isolate;
+}
+
+.m-install-dialog .m-dialog__footer {
+  flex-wrap: wrap;
+}

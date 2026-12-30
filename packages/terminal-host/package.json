@@ -1,0 +1,16 @@
+{
+  "name": "@marina/terminal-host",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "终端宿主：独立于服务端主进程的伪终端宿主（FR-TRM-03、06、07）",
+  "dependencies": {
+    "@marina/provider-core": "0.0.1",
+    "@marina/provider-pty": "0.0.1",
+    "node-pty": "^1.1.0"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./paths": "./src/paths.ts"
+  }
+}

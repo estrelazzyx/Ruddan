@@ -1,0 +1,37 @@
+.m-rail-group > button.m-rail-pin {
+  flex: none;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0;
+}
+.m-rail-group > .m-rail-pin[aria-pressed=true] .m-glyph { color: var(--m-accent); }
+.m-rail-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 0 5px 6px 24px;
+  color: var(--m-fg-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.m-rail-branch {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--m-fg-muted);
+  font: 11px/1.5 var(--m-font-mono, monospace);
+}
+.m-rail-branch .m-glyph { vertical-align: -2px; margin-right: 4px; }
+.m-project-drawer .m-rail-group > .m-icon-button { width: 44px; height: 44px; }
+.m-rail-settings {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 8px;
+  border-top: 1px solid var(--m-hairline);
+  color: var(--m-accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.m-rail-settings:hover { text-decoration: underline; }

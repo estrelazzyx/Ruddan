@@ -1,0 +1,15 @@
+{
+  "name": "@marina/provider-pty",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "第三层接入：伪终端兜底驱动",
+  "dependencies": {
+    "@marina/contracts": "0.0.1",
+    "@marina/provider-core": "0.0.1",
+    "node-pty": "^1.1.0"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

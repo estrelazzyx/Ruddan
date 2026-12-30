@@ -1,0 +1,26 @@
+.m-model-button {
+  flex: 0 1 auto; min-width: 0; max-width: 72%; display: inline-flex; align-items: center; justify-content: center;
+  gap: 5px; background: transparent; border: none; padding: 4px 7px; height: 32px; border-radius: 7px;
+  color: var(--m-fg-soft); font: 500 13px/1.2 var(--m-font-sans); cursor: pointer;
+}
+.m-model-button:hover:enabled, .m-model-button[aria-expanded=true] { color: var(--m-fg); background: var(--m-bg-hover); }
+.m-model-button:disabled { cursor: default; }
+.m-model-button > .m-glyph { color: var(--m-fg-muted); margin-left: -2px; }
+.m-model-button[aria-busy=true] > .m-glyph { opacity: .4; }
+.m-model-button__name { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; min-width: 0; }
+.m-model-button__effort { white-space: nowrap; color: var(--m-fg-muted); font-weight: 450; }
+@media (pointer: coarse) {
+  .m-model-button { height: 40px; padding-inline: 5px; }
+}
+@media (max-width: 400px) {
+  .m-model-button { gap: 4px; font-size: 12px; padding-inline: 3px; }
+  .m-model-button > .m-glyph, .m-model-button__brand { display: none; }
+}
+
+@media (max-width: 400px) {
+  .m-composer .m-model-button[data-driver=claude]:has(.m-model-button__effort) {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 4px; text-align: start;
+  }
+  .m-composer .m-model-button[data-driver=claude] > .m-agent-mark { grid-row: span 2; }
+  .m-composer .m-model-button__effort { font-size: 11px; line-height: 1.1; }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "@marina/provider-opencode",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "原生协议层：OpenCode 驱动，直接讲 OpenCode 2 的官方本地 HTTP 接口，不装 SDK",
+  "dependencies": {
+    "@marina/contracts": "0.0.1",
+    "@marina/provider-core": "0.0.1"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

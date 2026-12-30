@@ -1,0 +1,79 @@
+/* 设置页：一组一栏；每一行左边是名称与说明，右边是控件；窄屏时控件换到下一行。 */
+
+.m-settings { width: 100%; max-width: 48rem; }
+.m-settings .m-indexed__related:not(:empty) {
+  margin: 0 0 13px;
+  padding: 0 0 14px;
+  border-top: 0;
+  border-bottom: 1px solid var(--m-hairline);
+}
+@media (max-width: 990px) {
+  .m-settings .m-indexed__related:not(:empty) { margin-bottom: 12px; padding: 0; border: none; }
+}
+@media (max-width: 459px) {
+  .m-settings .m-indexed__related > a:nth-child(3):last-child { grid-column: 1 / -1; }
+}
+.m-settings__group {
+  display: grid;
+  gap: var(--m-space-3);
+  padding: var(--m-space-4);
+  background: var(--m-bg-elevated);
+  border: 1px solid var(--m-border);
+  border-radius: var(--m-radius-lg);
+}
+.m-settings__group h2 { margin: 0; font-size: var(--m-font-size-lg); }
+.m-settings__more { margin: 0; font-size: var(--m-font-size-sm); }
+.m-settings__more a { color: var(--m-accent); }
+
+.m-set-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--m-space-2) var(--m-space-4);
+}
+.m-set-row__text {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.m-set-row__label { color: var(--m-fg); font-size: var(--m-font-size-sm); font-weight: 600; line-height: 1.4; }
+.m-set-row__hint { color: var(--m-fg-muted); font-size: var(--m-font-size-xs); line-height: 1.5; }
+.m-set-row__control { flex: none; max-width: 100%; }
+.m-set-row__number { width: 6.5rem; }
+/* 窄屏：说明占满一行，控件靠左另起一行。 */
+@media (max-width: 480px) {
+  .m-set-row__control { flex: 1 1 100%; }
+  .m-set-row__control .m-select { width: 100%; }
+}
+
+/* 一组并列的开关（按类型开关、遥测的各项）：缩进一级，与上面的总开关区分开。 */
+.m-set-list { display: grid; gap: var(--m-space-3); padding-left: var(--m-space-5); }
+.m-set-list__label { color: var(--m-fg-muted); font-size: var(--m-font-size-xs); font-weight: 600; }
+
+.m-set-inline { display: flex; flex-wrap: wrap; gap: var(--m-space-3); }
+.m-set-inline__field { display: grid; gap: var(--m-space-1); }
+
+.m-set-urls {
+  display: grid;
+  gap: var(--m-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--m-font-mono);
+  font-size: var(--m-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.m-telemetry { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.m-telemetry__actions { display: flex; flex-wrap: wrap; gap: var(--m-space-2); }
+.m-telemetry__preview {
+  margin: 0;
+  padding: var(--m-space-3);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--m-font-size-sm);
+  background: var(--m-bg-sunken);
+  border-radius: var(--m-radius-md);
+}

@@ -1,0 +1,50 @@
+.m-task-split:has(> .m-task-reader) {
+  display: flex;
+  flex: 1 0 auto;
+  height: 100%;
+  min-height: 360px;
+  padding: 0;
+  container: task-reader / inline-size;
+}
+.m-task-split .m-task-reader {
+  width: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px;
+}
+.m-task-reader__bar { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.m-task-reader__bar > button { flex: none; }
+.m-task-reader__bar > .m-icon-button { margin-inline-start: auto; }
+.m-task-reader__bar select { min-width: 0; flex: 1; font-size: 12px; text-overflow: ellipsis; }
+.m-task-split .m-task-reader .m-task {
+  border: 0; border-radius: 0; display: flex; flex-direction: column; flex: 1 0 auto;
+}
+.m-task-reader .m-task__content { display: flex; flex-direction: column; flex: 1 0 auto; padding: 0; }
+.m-task-split .m-task-reader .m-task__content { padding-inline: 0; }
+.m-task-peer {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  border-top: 1px solid var(--m-hairline); padding: 8px 2px 0;
+}
+.m-task-peer strong {
+  white-space: nowrap; text-overflow: ellipsis; overflow: hidden; min-width: 0;
+  font-size: 15px; font-weight: 590;
+}
+.m-task-peer .m-task__state { flex: none; }
+.m-task-reader .m-task__info { margin-top: 2px; }
+.m-task-reader .m-task__info > span[data-task-model] { min-width: 0; overflow-wrap: anywhere; }
+.m-task-reader .m-task__content > .m-task-actions a { min-height: 27px; font-size: 12px; }
+.m-task-reader .m-task-log {
+  display: flex; flex-direction: column; flex: 1 0 165px; min-width: 0;
+}
+.m-task-split .m-task-reader .m-task-log > .m-related { flex: 1; min-height: 128px; max-height: none; }
+.m-task-reader .m-task-log .m-related__scroll { overscroll-behavior: contain; flex: 1 1 0; font-size: 14px; }
+.m-task-reader .m-task-result pre { max-height: min(140px,20dvh); }
+.m-task-reader :is(.m-task-mail,.m-task__attempts) { flex: none; }
+.m-task-reader .m-task__attempts { padding-block: 4px; }
+.m-task-reader .m-task__attempts > summary { font-size: 12px; }
+@container task-reader (max-width: 315px) {
+  .m-task-reader__bar:has(select) { display: grid; grid-template-columns: 1fr auto; gap: 4px; }
+  .m-task-reader__bar [data-task-overview] { justify-self: start; }
+  .m-task-reader__bar select { grid-area: 2 / 1 / 3 / -1; width: 100%; }
+  .m-task-reader__bar [data-task-refresh] { grid-area: 1 / 2; }
+}
+@media (pointer: coarse) {
+  .m-task-reader__bar :is(button,select), .m-task-reader .m-task__content > .m-task-actions a { min-height: 44px; }
+}

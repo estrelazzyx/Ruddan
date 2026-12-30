@@ -1,0 +1,89 @@
+/** 独立、自托管收件机。不会随 Ruddan 主机启动。 */
+import { chmodSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { dirname, join, resolve } from 'node:path';
+import { platformConfigFields } from '@marina/im-gateway/config';
+import { routesOf } from './config.ts';
+import { uuid } from './protocol.ts';
+import { listenReceiver } from './transport.ts';
+
+function config(path:string) {
+  const fd=openSync(path,constants.O_RDONLY|(constants.O_NOFOLLOW??0));
+  try {
+    const stat=fstatSync(fd);
+    if (!stat.isFile() || stat.size>1_048_576 || process.platform!=='win32' && (stat.mode&0o077)) {
+      throw new Error('配置文件需仅本人可读写。');
+    }
+    const input=JSON.parse(readFileSync(fd,'utf8'));
+    const bindings=[...routesOf(input.bindings).values()];
+    if (!Number.isInteger(input.port) || input.port<1024 || input.port>65535) throw new Error('端口不正确。');
+    return {bindings,port:Number(input.port)};
+  } finally {closeSync(fd);}
+}
+
+function usage() {
+  const app=process.argv[1]?.endsWith('.mjs')?'ruddan-receiver.mjs':'apps/server/src/im/relay/main.ts';
+  console.error('node '+app+' --init <平台> <绑定ID> <新配置.json>');
+  console.error('node '+app+' [--check] <私有配置.json>');
+  console.error('平台  dingtalk / wecom / feishu / telegram / slack / discord');
+}
+
+function initialize(name:string,id:string,path:string) {
+  const platform=name as Parameters<typeof platformConfigFields>[0];
+  const keys=platformConfigFields(platform);
+  const credentials={platform,...Object.fromEntries([...keys.required,...keys.optional].map(key=>[key,'']))};
+  const token=randomBytes(32).toString('base64url');
+  const data=JSON.stringify({port:47910,bindings:[{id,token,credentials}]},null,2);
+  // 新文件独占创建，任何已有配置都不覆盖。终端不显示连接令牌或平台凭据。
+  writeFileSync(path,data+'\n',{flag:'wx',mode:0o600});
+  console.log('已生成私有配置。请在文件中填写平台凭据，把外层 token 填入本机的收件机设置，再用 --check 核对。');
+}
+
+async function main() {
+  const args=process.argv.slice(2);
+  if (args[0]==='--help') {usage();return;}
+  if (args[0]==='--init') {
+    const [,platform,id,path]=args;
+    if (args.length!==4 || !platform || !uuid(id) || !path) {
+      usage();
+      process.exitCode=2;
+      return;
+    }
+    try { initialize(platform,id,resolve(path)); }
+    catch { console.error('未生成配置。请确认平台、私有目录和写入权限，文件名必须尚未使用。');process.exitCode=1; }
+    return;
+  }
+  const check=args[0]==='--check';
+  const filename=args[check?1:0];
+  if (!filename || args.length!==(check?2:1)) {
+    usage();
+    process.exitCode=2;
+    return;
+  }
+  const path=resolve(filename);
+  const {bindings,port}=config(path);
+  if (check) {
+    console.log('配置格式通过，共 '+bindings.length+' 个绑定。未联网或启动服务。');
+    return;
+  }
+  const directory=join(dirname(path),'.ruddan-receiver');
+  mkdirSync(directory,{mode:0o700,recursive:true});
+  const stat=lstatSync(directory);
+  if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('收件目录不可用。');
+  if (process.platform!=='win32') chmodSync(directory,0o700);
+  const database=join(directory,'queue.sqlite');
+  const fd=openSync(database,constants.O_RDWR|constants.O_CREAT|(constants.O_NOFOLLOW??0),0o600);
+  try {
+    if (!fstatSync(fd).isFile()) throw new Error('收件记录不可用。');
+    if (process.platform!=='win32') chmodSync(database,0o600);
+  } finally {closeSync(fd);}
+  const listener=await listenReceiver({bindings,database,fetch},port);
+  console.log('Ruddan 自托管收件机已在 '+listener.url+' 就绪。请核对执行主机上的连接状态。');
+  const stop=()=>{void listener.close();};
+  process.once('SIGTERM',stop);
+  process.once('SIGINT',stop);
+}
+if (import.meta.main) void main().catch(()=>{
+  console.error('收件机无法启动。请检查配置文件权限、绑定、令牌、数据目录及端口。');
+  process.exitCode=1;
+});

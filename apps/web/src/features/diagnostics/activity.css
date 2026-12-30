@@ -1,0 +1,70 @@
+.m-activity {
+  font-size: var(--m-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.m-activity > div[hidden] { display: none; }
+.m-activity:has(> div[hidden]) { gap: 0; }
+.m-activity__toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  width: 100%;
+  gap: var(--m-space-2);
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.m-activity__toggle::before {
+  content: '';
+  width: .45rem;
+  height: .45rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+  margin-inline: var(--m-space-1);
+}
+.m-activity__toggle[aria-expanded=true]::before { transform: rotate(45deg); }
+.m-activity__toggle span {
+  font-size: var(--m-font-size-xs);
+  font-weight: 400;
+  color: var(--m-fg-muted);
+}
+.m-activity__toggle:focus-visible { outline: 2px solid var(--m-focus-ring); outline-offset: 2px; }
+.m-activity__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--m-space-3); }
+.m-activity__body > .m-btn { justify-self: center; }
+.m-activity__list { margin: 0; padding: 0; list-style: none; }
+.m-activity__list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: var(--m-space-3);
+  gap: var(--m-space-2);
+  border-top: 1px solid var(--m-border);
+}
+.m-activity__line {
+  display: flex;
+  align-items: center;
+  gap: var(--m-space-1) var(--m-space-3);
+  flex-wrap: wrap;
+}
+.m-activity__line time { margin-inline-start: auto; }
+.m-activity__line > span:not(.m-badge), .m-activity__line time {
+  font-size: var(--m-font-size-xs);
+  color: var(--m-fg-muted);
+}
+.m-activity__line a { color: var(--m-accent); }
+.m-activity__list code {
+  background: var(--m-bg-sunken);
+  border-radius: var(--m-radius-sm);
+  padding: var(--m-space-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate;
+}
+@media (max-width: 480px) {
+  .m-activity__line time { flex-basis: 100%; margin-inline-start: 0; }
+}

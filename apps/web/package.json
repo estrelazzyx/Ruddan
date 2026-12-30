@@ -1,0 +1,32 @@
+{
+  "name": "@marina/web",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Ruddan 中文与英文 Web 界面。",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "qrcode-generator": "^2.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "@marina/client-runtime": "0.0.1",
+    "@marina/contracts": "0.0.1",
+    "@marina/delegation-core": "0.0.1",
+    "@marina/onboarding-core": "0.0.1",
+    "@marina/review-core": "0.0.1",
+    "@marina/security-core": "0.0.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.0.4",
+    "vite": "^7.3.8"
+  }
+}

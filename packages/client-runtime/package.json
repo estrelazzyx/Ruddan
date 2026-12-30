@@ -1,0 +1,17 @@
+{
+  "name": "@marina/client-runtime",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "连接运行时（WP-10）：连接管理、重连与退避、按游标断线续传、离线缓存、多环境；不依赖任何界面框架",
+  "dependencies": {
+    "@marina/contracts": "0.0.1"
+  },
+  "devDependencies": {
+    "ws": "^8.18.0",
+    "@types/ws": "^8.18.0"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

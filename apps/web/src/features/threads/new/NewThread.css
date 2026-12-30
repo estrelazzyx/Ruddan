@@ -1,0 +1,133 @@
+.m-sheet.m-new-thread {
+  height: fit-content; width: min(592px,100vw - 36px); border: 1px solid var(--m-border); border-radius: 19px;
+  background: var(--m-bg-elevated); box-shadow: var(--m-shadow-menu); margin: auto;
+  /* 只让正文滚动，聚焦深处字段时，外层不能跟着卷走关闭按钮。 */
+  overflow: clip;
+}
+.m-sheet.m-new-thread[open] { display: flex; flex-direction: column; }
+.m-new-thread::backdrop { background: rgb(0 0 0 / .44); backdrop-filter: blur(3px); }
+.m-new-thread .m-sheet__header { flex: none; padding: 16px 15px 13px 22px; }
+.m-new-thread .m-sheet__title, .m-create__caption {
+  margin: 0; font-weight: 560; display: inline-flex; align-items: center; gap: 8px;
+}
+.m-new-thread .m-sheet__title { font-size: 16px; }
+.m-new-thread .m-sheet__body {
+  display: block; min-height: 0; padding: 0 22px 18px; max-height: min(740px,100dvh - 105px); scrollbar-width: thin;
+}
+.m-create { display: grid; gap: 13px; grid-template-columns: minmax(0,1fr); font-size: 13px; }
+.m-create .m-form__field { position: relative; gap: 6px; color: var(--m-fg-muted); font-size: 12px; }
+.m-create .m-create__caption { gap: 5px; font-weight: 420; min-width: 0; }
+.m-create__directory { display: flex; gap: 8px; align-items: flex-end; min-width: 0; }
+.m-create__directory > label { flex: 1; min-width: 0; }
+.m-create__directory .m-btn, .m-create__change {
+  min-height: 35px; font-size: 13px; gap: 5px; flex: none; padding: 0 9px; border-radius: 8px;
+  align-self: end; border: 1px solid var(--m-border); background: var(--m-bg-elevated);
+  color: var(--m-fg-soft); font-family: inherit; cursor: pointer;
+}
+.m-create__change:hover { color: var(--m-fg); background: var(--m-bg-hover); }
+.m-create__advanced > summary > span:first-of-type { font-size: 11.5px; color: var(--m-fg-muted); }
+.m-create .m-create__advanced > summary { min-height: 34px; }
+.m-create .m-create__title { grid-column: 1 / -1; }
+@media (max-width: 639px) {
+  .m-create__directory .m-btn, .m-create__change, .m-create .m-form__field > .m-select { min-height: 41px; }
+  .m-create .m-create__advanced > summary { min-height: 40px; }
+}
+.m-create .m-select { width: 100%; text-overflow: ellipsis; font-weight: 450; min-width: 0; }
+.m-create .m-form__field:has(> select)::after {
+  content: ""; width: 5px; height: 5px; border: 0 solid var(--m-fg-muted); border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg); position: absolute; right: 14px; top: 34px; pointer-events: none;
+}
+.m-create .m-form__field > :is(input,textarea,select) {
+  min-height: 35px; font-size: 13px; color: var(--m-fg); border-radius: 8px;
+  background: var(--m-bg-panel); border-color: var(--m-hairline); min-width: 0; max-width: 100%;
+}
+.m-create__project { display: flex; gap: 10px; min-width: 0; }
+.m-create__project label { flex: 1 1 0; min-width: 0; }
+.m-create__project label + label { flex: 0 1 37%; }
+.m-create__path { margin: -8px 2px 0; font-size: 12px; color: var(--m-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-create__advanced { position: relative; color: var(--m-fg-muted); font-size: 12px; min-width: 0; }
+.m-create__advanced > summary {
+  width: fit-content; display: flex; align-items: center; gap: 4px; height: 24px; cursor: pointer; list-style: none;
+}
+.m-create__advanced > summary::-webkit-details-marker { display: none; }
+.m-create__advanced[open] > summary .m-glyph { transform: rotate(90deg); }
+.m-create__advanced > summary:hover { color: var(--m-fg); }
+.m-create__advanced > summary span { margin-inline-start: 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.m-create__options {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; align-items: start;
+  padding: 9px 0 12px; border-bottom: 1px solid var(--m-hairline);
+}
+.m-create__options > :is(label:has(textarea),p,div) { grid-column: 1 / -1; }
+.m-create__options textarea { height: 62px; }
+/* 路径可能在按下终端或发送按钮后才到达。折叠时始终只占程序标签这一行。 */
+.m-create__program-line {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; min-width: 0;
+}
+.m-create__program-line > label { line-height: 32px; }
+.m-create__program-path summary {
+  display: flex; align-items: center; justify-content: flex-end; gap: 5px;
+  height: 32px; list-style: none; cursor: pointer; color: var(--m-accent);
+}
+.m-create__program-path summary::-webkit-details-marker { display: none; }
+.m-create__program-path summary span { white-space: nowrap; }
+.m-create__program-path summary code {
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--m-fg-muted);
+}
+.m-create__program-path[data-invalid] summary { background: var(--m-warning-bg); color: var(--m-fg); }
+.m-create__program-path[open] summary code { display: none; }
+.m-create__program-path[open] .m-glyph { transform: rotate(180deg); }
+.m-create__program-path p { overflow-wrap: anywhere; }
+.m-create__program-path p code { user-select: all; }
+.m-create__prompt { background: var(--m-bg-panel); border-radius: 15px; border: 1px solid var(--m-border); min-width: 0; padding: 9px; }
+.m-create__prompt:focus-within { border-color: color-mix(in srgb, var(--m-fg) 35%, var(--m-border)); }
+.m-create__prompt .m-create__body > textarea {
+  display: block; width: 100%; outline: none; border: none; box-shadow: none; background: none; color: var(--m-fg);
+  font: 14px/1.55 var(--m-font-sans); border-radius: 0; padding: 5px 6px;
+}
+.m-create__body { display: block; }
+.m-create__prompt .m-create__body > textarea { resize: none; max-height: 200px; min-height: 84px; }
+.m-create__toolbar, .m-create__submit, .m-create__buttons { display: flex; align-items: center; min-width: 0; gap: 4px; }
+.m-create__toolbar button[aria-pressed=true] { color: var(--m-fg); background: var(--m-bg-selected); }
+.m-create__toolbar .m-model-button { margin-left: auto; }
+.m-create__issue { border: 0; background: none; color: var(--m-accent); text-align: left; font: inherit; overflow-wrap: anywhere; cursor: pointer; }
+.m-create__submit { gap: 9px; flex-wrap: wrap; justify-content: space-between; }
+.m-create__submit .m-mode { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.m-create__mode { min-width: 0; flex: 1 1 140px; }
+.m-create__mode .m-mode__hint { flex: 1 1 135px; }
+.m-create__submit p { flex: 1 1 150px; }
+.m-create__buttons { margin-left: auto; gap: 8px; }
+.m-create__buttons .m-btn { min-height: 35px; font-size: 13px; font-weight: 500; border-radius: 9px; }
+.m-create__buttons .m-btn--primary { background: var(--m-send-bg); border-color: var(--m-send-bg); color: var(--m-send-fg); }
+.m-create__buttons .m-btn--primary:enabled:hover { opacity: .85; }
+@media (max-width: 630px) {
+  .m-sheet.m-new-thread { width: 100%; margin: auto 0 0; max-height: 95dvh; border-radius: 19px 19px 0 0; border: none; }
+  .m-new-thread .m-sheet__header { padding: 11px 12px 9px 16px; }
+  .m-new-thread .m-sheet__body { padding: 3px 15px calc(12px + var(--m-safe-bottom)); max-height: none; }
+  .m-create { gap: 10px; }
+  .m-create__submit .m-mode { display: grid; }
+  .m-create__buttons .m-btn { min-height: 40px; }
+  .m-create__buttons { gap: 2px; }
+  .m-create__buttons .m-btn--ghost { display: none; }
+  .m-create__options { grid-template-columns: minmax(0,1fr); }
+  .m-create__prompt .m-create__body > textarea { min-height: 72px; }
+  .m-create .m-form__field > input, .m-create__prompt .m-create__body > textarea { font-size: 16px; }
+}
+.m-create__tool-label { font: 12px/1.2 var(--m-font-sans); }
+.m-create__toolbar .m-icon-button:has(.m-create__tool-label) { width: auto; padding-inline: 7px; gap: 4px; }
+@media (max-width: 480px) {
+  .m-create__toolbar .m-icon-button:has(.m-create__tool-label) { flex-direction: column; width: 49px; gap: 2px; padding: 0; min-height: 40px; }
+  .m-create__tool-label { font-size: 10.5px; }
+}
+.m-create__options > label { grid-column: 1 / -1; }
+.m-create__terminal {
+  justify-self: start; grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 36px; padding: 4px 8px; font: 500 13px var(--m-font-sans);
+  color: var(--m-accent); background: none; border: none; cursor: pointer; border-radius: 8px;
+}
+.m-create__terminal:hover { background: var(--m-bg-hover); }
+@media (pointer: coarse) {
+  .m-create__terminal { min-height: 44px; }
+}
+.m-create__terminal-notice > div { display: flex; align-items: center; gap: 7px; font-weight: 550; }
+.m-create__terminal-notice button { margin-left: auto; }
+.m-create__terminal-notice p, .m-create__profile { overflow-wrap: anywhere; margin: 0; }

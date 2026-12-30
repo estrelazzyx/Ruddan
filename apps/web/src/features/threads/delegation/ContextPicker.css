@@ -1,0 +1,14 @@
+.m-task-context {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; min-width: 0;
+  background: var(--m-bg); padding: 12px; border-radius: 9px; border: 1px solid var(--m-hairline);
+}
+.m-task-context select { max-width: 100%; width: 100%; text-overflow: ellipsis; }
+.m-task-create .m-task-quote {
+  justify-self: start; align-self: start; font-size: 12px;
+  display: inline-flex; gap: 5px; align-items: center; min-height: 28px; padding: 2px 5px;
+  background: transparent; border: 0; border-radius: 6px; color: var(--m-accent); cursor: pointer;
+}
+.m-task-create .m-task-quote:hover { background: var(--m-bg-hover); }
+@media (pointer: coarse) {
+  .m-task-create .m-task-quote, .m-task-context .m-btn, .m-task-context select { min-height: 44px; }
+}

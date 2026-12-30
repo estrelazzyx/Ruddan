@@ -1,0 +1,111 @@
+/* The thread dock can be resized independently of the window. */
+.m-pr-side {
+  container: pr-pane / inline-size;
+  --pr-control: 29px;
+  --pr-space: 5px;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  color: var(--m-fg);
+  font-size: 13px;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+}
+.m-pr-side > * { min-width: 0; margin: 0 var(--pr-space); }
+.m-pr-side > :empty { display: none; }
+.m-pr-side h3, .m-pr-side h4 { font-size: 14px; font-weight: 600; line-height: 1.42; }
+.m-pr-side__bar h3, .m-pr-side__empty p { margin: 0; }
+.m-pr-side h3 a { color: inherit; text-decoration: none; }
+.m-pr-side h3 a:hover { color: var(--m-accent); text-decoration: underline; }
+.m-pr-side p, .m-pr-side dt { color: var(--m-fg-muted); }
+.m-pr-side code { font: 12px/1.5 var(--m-font-mono); }
+.m-pr-side .m-glyph { flex: none; }
+.m-pr-side [role="alert"], .m-pr-side [data-tone=danger] { color: var(--m-danger); }
+.m-pr-side [data-tone=success] { color: var(--m-success); }
+.m-pr-side [data-tone=accent] { color: var(--m-accent); }
+
+.m-pr-side__bar, .m-pr-side__identity, .m-pr-side__actions, .m-pr-side__links, .m-pr-side__branch {
+  display: flex; align-items: center; gap: 7px; min-width: 0;
+}
+.m-pr-side__bar { justify-content: space-between; flex-wrap: wrap; row-gap: 3px; }
+.m-pr-side__identity { flex: 1 1 70px; line-height: 1.3; }
+.m-pr-side__identity strong {
+  flex: none; max-width: 67%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums; font-weight: 600;
+}
+.m-pr-side__identity span { min-width: 0; font-size: 12px; color: var(--m-fg-muted); }
+.m-pr-side__identity [data-pr-state=open] { color: var(--m-success); }
+.m-pr-side__identity [data-pr-state=merged] { color: var(--m-accent); }
+.m-pr-side__actions { margin-left: auto; gap: 2px; }
+.m-pr-side__actions:empty { display: none; }
+.m-pr-side__actions button, .m-pr-side__actions a, .m-pr-side__links a {
+  min-height: var(--pr-control); min-width: var(--pr-control); padding: 0 6px;
+  background: transparent; border: 0; border-radius: var(--m-radius-sm);
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  font: 500 12px/1.35 var(--m-font-sans); color: var(--m-fg-soft); cursor: pointer; text-decoration: none;
+}
+.m-pr-side__actions button span { display: none; }
+.m-pr-side__actions button:disabled { opacity: .55; cursor: default; }
+.m-pr-side__actions .m-pr-side__review, .m-pr-side__links .m-pr-side__review {
+  background: var(--m-accent-bg); color: var(--m-accent); padding-inline: 9px 5px; font-weight: 600;
+}
+.m-pr-side__actions button:enabled:hover, .m-pr-side__actions a:hover, .m-pr-side__links a:hover {
+  color: var(--m-fg); background: var(--m-bg-hover);
+}
+.m-pr-side__empty { display: grid; gap: 10px; padding-top: 7px; border-top: 1px solid var(--m-hairline); }
+.m-pr-side__links { flex-wrap: wrap; }
+.m-pr-side__branch code { min-width: 0; }
+
+.m-pr-side__details {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; margin-top: 3px;
+  border-block: 1px solid var(--m-hairline); padding-block: 10px;
+}
+.m-pr-side__checks h4 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; }
+.m-pr-side__checks h4::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.m-pr-side__checks h4 span { margin-inline-start: auto; font-size: 12px; font-weight: 400; color: var(--m-fg-muted); }
+.m-pr-side__checks li + li { border-top: 1px solid var(--m-hairline); }
+.m-pr-side__checks ul { list-style: none; padding: 0; margin: 5px 0 0; }
+.m-pr-side__checks :is(li > div, summary) {
+  display: grid; grid-template-columns: 11px minmax(0,1fr) auto; align-items: center;
+  min-height: 27px; column-gap: 4px; font-size: 12px; list-style: none; padding: 2px 3px;
+}
+.m-pr-side__checks :is(li > div, summary)::before { content: ""; }
+.m-pr-side__checks summary { cursor: pointer; min-height: var(--pr-control); border-radius: var(--m-radius-sm); }
+.m-pr-side__checks summary::-webkit-details-marker { display: none; }
+.m-pr-side__checks summary:hover { background: var(--m-bg-hover); }
+.m-pr-side__checks summary::before {
+  width: 5px; height: 5px; border: solid var(--m-fg-muted); border-width: 1px 1px 0 0; transform: rotate(45deg);
+}
+.m-pr-side__checks details[open] summary::before { transform: rotate(135deg); }
+.m-pr-side__checks li p { white-space: pre-wrap; margin: 2px 4px 8px 18px; font-size: 12px; }
+.m-pr-side__facts { margin: 0; padding: 0; min-width: 0; align-self: start; font-size: 12px; }
+.m-pr-side__facts div, .m-pr-side__time {
+  display: flex; align-items: baseline; gap: 12px; justify-content: space-between; padding: 4px 0;
+}
+.m-pr-side__facts dt { flex: none; }
+.m-pr-side__facts dd { min-width: 0; text-align: end; margin: 0; font-variant-numeric: tabular-nums; }
+.m-pr-side__time { color: var(--m-fg-muted); font-size: 12px; padding: 0; }
+.m-pr-side__time time { text-align: end; font-variant-numeric: tabular-nums; }
+
+@container pr-pane (min-width: 475px) {
+  .m-pr-side__actions button span { display: inline; }
+  .m-pr-side__actions { gap: 5px; }
+  .m-pr-side__actions button { padding-inline: 8px; gap: 6px; }
+  .m-pr-side__empty { grid-template-columns: minmax(0,1fr) auto; align-items: center; padding-top: 13px; }
+  .m-pr-side__branch { grid-column: 1 / -1; }
+  .m-pr-side__links { grid-column: 2; }
+}
+@container pr-pane (min-width: 360px) {
+  .m-pr-side__details[data-expanded=false] { grid-template-columns: minmax(0,1fr) minmax(195px,1.5fr); gap: 12px; }
+  .m-pr-side__details[data-expanded=false] .m-pr-side__checks { padding-top: 3px; }
+  .m-pr-side__details[data-expanded=false] .m-pr-side__facts { border-inline-start: 1px solid var(--m-hairline); padding-inline-start: 14px; }
+}
+@container pr-pane (min-width: 530px) {
+  .m-pr-side__details { grid-template-columns: minmax(0, 1.5fr) minmax(200px, 1fr); gap: 18px; }
+  .m-pr-side__facts { border-inline-start: 1px solid var(--m-hairline); padding-inline-start: 18px; }
+}
+@media (pointer: coarse), (max-width: 480px) {
+  .m-pr-side { --pr-control: 44px; --pr-space: 1px; }
+}

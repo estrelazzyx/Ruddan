@@ -1,0 +1,85 @@
+.m-switch-panel .m-switch, .m-switch__preview {
+  cursor: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--m-space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.m-switch-panel .m-form__field, .m-switch-panel .m-select {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
+.m-switch__preview {
+  font-size: var(--m-font-size-sm);
+  line-height: 1.5;
+}
+.m-switch__preview p { margin: 0; }
+.m-switch__preview summary { cursor: pointer; }
+.m-switch__preview pre {
+  font: inherit;
+  margin: var(--m-space-2) 0 0;
+  padding: var(--m-space-3);
+  white-space: pre-wrap;
+  overflow: auto;
+  border: 1px solid var(--m-border);
+  border-radius: var(--m-radius-md);
+  background: var(--m-bg);
+}
+.m-sheet.m-switch-panel {
+  width: min(550px,100vw - 32px); height: fit-content; max-height: calc(100dvh - 32px); overflow: hidden;
+  border: 1px solid var(--m-border); box-shadow: var(--m-shadow-menu); border-radius: 18px;
+}
+.m-switch-panel::backdrop { background: rgb(0 0 0 / 42%); backdrop-filter: blur(3px); }
+.m-switch-panel .m-sheet__title {
+  display: inline-flex; align-items: center; gap: 9px; margin: 0; font-size: 16px; font-weight: 580;
+}
+.m-switch-panel .m-sheet__header { padding: 14px 16px 12px 21px; }
+.m-switch-panel .m-sheet__body { padding: 0 21px 17px; max-height: calc(100dvh - 176px); }
+.m-switch-panel .m-sheet__footer { gap: 8px; border-top: 1px solid var(--m-hairline); padding: 12px 19px; }
+.m-switch-panel .m-sheet__footer .m-btn--primary { background: var(--m-send-bg); color: var(--m-send-fg); }
+.m-switch-panel .m-switch {
+  gap: 12px;
+  outline: none;
+}
+.m-switch-panel .m-form__hint { margin: 0; color: var(--m-fg-muted); font-size: 12px; }
+.m-switch__target, .m-switch__permission, .m-switch__adjust {
+  display: flex; gap: 6px; align-items: center; min-width: 0;
+}
+.m-switch__destination {
+  display: grid; align-items: center; grid-template-columns: auto minmax(0,1fr) auto; gap: 11px;
+  background: var(--m-bg-panel); border: 1px solid var(--m-hairline);
+  padding: 10px 10px 10px 14px; border-radius: 12px; color: var(--m-fg-muted); font-size: 12px;
+}
+.m-switch__destination strong { font-size: 15px; color: var(--m-fg); }
+.m-switch__target { justify-content: space-between; font-size: 13px; }
+.m-switch__target > span { flex: none; color: var(--m-fg-muted); }
+.m-switch__target .m-model-button {
+  min-width: 0; height: 40px; max-width: none; background: var(--m-bg-panel); border: 1px solid var(--m-hairline);
+  padding-inline: 10px; border-radius: 9px;
+}
+.m-switch__target .m-model-button > .m-glyph { display: block; }
+.m-switch__permission { color: var(--m-fg-soft); font-size: 13px; padding-block: 4px; }
+.m-switch__adjust {
+  font: inherit; font-size: 13px; color: var(--m-accent); cursor: pointer; flex-shrink: 0;
+  background: transparent; border: none; padding: 0 8px; min-height: 32px; border-radius: 7px;
+}
+.m-switch__adjust:hover { background: var(--m-bg-selected); }
+.m-switch__preview summary { margin-top: 3px; color: var(--m-fg); font-weight: 530; }
+.m-switch__preview pre { max-height: clamp(124px, 29dvh, 320px); overscroll-behavior: contain; font-size: 13px; }
+.m-switch-panel .m-form__field { color: var(--m-fg-muted); font-size: 12px; }
+.m-switch-panel .m-select { text-overflow: ellipsis; font-weight: 420; background-color: var(--m-bg-panel); }
+.m-switch-panel select.m-select { appearance: auto; padding-inline: 9px; }
+.m-switch__from { display: flex; gap: 8px; align-items: center; margin: 0 0 4px; color: var(--m-fg-muted); font-size: 13px; }
+.m-switch__from > span:not(.m-agent-mark), .m-switch__from strong { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.m-switch__from strong { font-weight: 490; color: var(--m-fg); }
+.m-switch__preview { gap: 7px; }
+.m-switch__preview strong { font-weight: 560; }
+@media (max-width:760px) {
+  .m-sheet.m-switch-panel { width: 100%; margin: auto 0 0; border-radius: 17px 17px 0 0; max-height: 96dvh; }
+  .m-switch-panel .m-sheet__body { padding-inline: 15px; max-height: calc(95dvh - 143px - var(--m-safe-bottom)); }
+  .m-switch-panel .m-sheet__footer { padding: 10px 14px calc(10px + var(--m-safe-bottom)); }
+  .m-switch__adjust { min-height: 42px; padding-inline: 10px; }
+  .m-switch-panel .m-select { min-height: 41px; }
+}

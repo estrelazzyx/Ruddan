@@ -1,0 +1,16 @@
+{
+  "name": "@marina/delegation-core",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "委派、任务语义与环境链接的纯逻辑：任务与尝试分离、完成消息恰好一次、熔断、可证明的停止、权限上限、邮箱加唤醒、线程迁移计划、按提供方实例限制并发回合、竞速的计划与判定（FR-ORG-01 到 03、10、11、12、15，FR-ENV-08、09，FR-THR-09，FR-PRV-17）",
+  "dependencies": {
+    "@marina/contracts": "0.0.1"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./task": "./src/task.ts",
+    "./delegation": "./src/delegation.ts",
+    "./offline": "./src/offline.ts"
+  }
+}

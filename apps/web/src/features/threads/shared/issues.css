@@ -1,0 +1,17 @@
+.m-issues { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; overflow-wrap: anywhere; }
+.m-issues small { display: block; color: var(--m-fg-muted); }
+.m-issues a { color: var(--m-accent); }
+.m-issues__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--m-border); }
+.m-issues__row > div { min-width: 0; }
+.m-issues__row > button { flex-shrink: 0; }
+.m-issues__list { max-height: 32dvh; overflow: auto; }
+.m-issues__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.m-issues__row > .m-issues__actions { flex-shrink: 0; flex-direction: column; }
+.m-issues label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+
+@media (max-width: 640px) {
+  .m-issues__list .m-issues__row { flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+  .m-issues__list .m-issues__row > div:first-child { flex-basis: 100%; }
+  .m-issues__list .m-issues__row > .m-issues__actions { flex-direction: row; }
+  .m-issues__list a[href^="#/threads/"] { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}

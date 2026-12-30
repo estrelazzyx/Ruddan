@@ -1,0 +1,39 @@
+import { strict as assert } from 'node:assert';
+import { test } from 'node:test';
+import { keyActions } from '../../../lib/keybindings.ts';
+import { findSettings, settingTargets, type SectionItem } from './indexing.ts';
+
+const groups: SectionItem[] = [['chat','聊天'],['providers','智能体提供方'],['keys','快捷键'],
+  ['environment','会话'],['diff','差异与 PR'],['sidebar','项目'],['browser','浏览器']];
+const access = {agent:true, git:true, host:true};
+
+test('programs, model effort and shortcuts lead to the matching controls in both languages', () => {
+  const cases: [string, string][] = [
+    ['Claude', 'agent-claude'], ['Claude程序路径', 'agent-claude'], ['Claude 强度','model-claude'],
+    ['Claude的推理强度', 'model-claude'], ['opus5.5', 'model-claude'], ['claude-opus-5-5','model-claude'],
+    ['OPUS ５．５','model-claude'], ['Codex effort','model-codex'], ['OpenAI强度','model-codex'],
+    ['查看当前变更快捷键','key-changes'], ['对话详情快捷键', 'key-details'], ['侧边栏快捷键','key-sidebar'],
+    ['聚焦输入框快捷键','key-compose'], ['board shortcut','key-board'], ['切换模型快捷键', 'key-model'],
+    ['子对话打开方式','childOpen'], ['open child chats','childOpen'],
+    ['预览尺寸','browserSize'], ['新工作树起点','gitBase'],
+  ];
+  for (const en of [true, false]) {
+    const targets = settingTargets(groups, en, [], access);
+    assert.equal(new Set(targets.map(t => t.to)).size, targets.length);
+    for (const [words, setting] of cases) {
+      const list = findSettings(targets,words);
+      assert.equal(list[0]?.to.split('&setting=')[1], setting, words + ' → ' + list[0]?.to);
+    }
+    for (const id of keyActions) assert.ok(targets.some(t=>t.to.endsWith('setting=key-' + id)));
+    assert.deepEqual(findSettings(targets,'   '),[]);
+    assert.deepEqual(findSettings(targets,'__..'),[]);
+  }
+});
+
+test('a read-only device can find local preferences but not host-only settings', () => {
+  const targets = settingTargets([['keys','快捷键'],['chat','聊天'],['diff','差异与 PR'],false],false,[],
+    {agent:false,git:false,host:false});
+  assert.ok(targets.some(t=>t.to.includes('sendKey')));
+  assert.ok(targets.every(t=>!t.to.match(/providers|defaultWork|defaultModel|setting=git|network|triggers/)));
+  assert.deepEqual(findSettings(targets,'Claude'),[]);
+});

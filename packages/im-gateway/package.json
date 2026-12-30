@@ -1,0 +1,15 @@
+{
+  "name": "@marina/im-gateway",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "IM 机器人网关：Slack、Discord、Telegram、飞书、钉钉、企业微信的入站校验与统一消息模型；派活、接收通知、在会话里审批；隐私模式下只发通用内容；留存期可查（FR-ORG-07、13、14，FR-PRM-10，FR-NTF-03、08）",
+  "dependencies": {
+    "@marina/contracts": "0.0.1"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./model": "./src/model.ts",
+    "./config": "./src/platforms/config.ts"
+  }
+}

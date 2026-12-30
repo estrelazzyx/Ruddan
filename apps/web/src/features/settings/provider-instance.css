@@ -1,0 +1,56 @@
+.m-profiles { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.m-profiles__head, .m-profiles__buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--m-space-2); }
+.m-profiles__head { justify-content: space-between; }
+.m-profiles h2:focus-visible { outline: 2px solid var(--m-focus-ring); outline-offset: 3px; }
+.m-profiles__row, .m-profiles__editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--m-space-3);
+  border-top: 1px solid var(--m-border);
+  padding-top: var(--m-space-3);
+  min-width: 0;
+}
+.m-profiles__row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--m-space-2); }
+.m-profiles__pair { display: grid; grid-template-columns: 3fr 2fr; gap: var(--m-space-3); }
+.m-profiles .m-set-inline__field { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.m-profiles :is(input, textarea, select, details) { min-width: 0; max-width: 100%; }
+.m-profiles :is(input[dir=ltr], textarea, code) { font-family: var(--m-font-mono); }
+.m-profiles :is(.m-profiles__check, details) {
+  grid-column: 1 / -1;
+  font-size: var(--m-font-size-sm);
+  color: var(--m-fg-muted);
+}
+.m-profiles summary { cursor: pointer; color: var(--m-fg); }
+.m-profiles details > :not(summary) { margin-top: var(--m-space-2); }
+.m-profiles details > code { display: block; }
+.m-profiles__login code {
+  display: block;
+  padding: var(--m-space-3);
+  margin-bottom: var(--m-space-2);
+  white-space: pre-wrap;
+  user-select: all;
+  color: var(--m-fg);
+  background: var(--m-bg-sunken);
+  border-radius: var(--m-radius-md);
+}
+.m-profiles .m-profiles__check {
+  background: var(--m-bg-sunken);
+  border-radius: var(--m-radius-md);
+  padding: var(--m-space-3);
+  display: flex;
+  gap: var(--m-space-2);
+  flex-wrap: wrap;
+}
+.m-profiles__check span { color: var(--m-fg); }
+.m-profiles__check code { display: inline-block; margin-inline-end: var(--m-space-2); }
+.m-profiles__check time { margin-inline-start: auto; font-size: var(--m-font-size-xs); }
+@media (max-width: 560px) {
+  .m-profiles__row, .m-profiles__pair { grid-template-columns: minmax(0, 1fr); }
+  .m-profiles__buttons > button { flex: 1 1 auto; }
+  .m-profiles button { white-space: normal; }
+}
+
+.m-profiles__label { display: flex; align-items: center; gap: 8px; }
+.m-profiles__editor details[open] { padding: 12px 14px; border-radius: 8px; background: var(--m-bg-sunken); }
+.m-profiles__editor details[open] > :not(summary) { margin-top: 14px; }
+.m-profiles summary { padding-block: 7px; font-weight: 520; }

@@ -1,0 +1,81 @@
+/* 访客视图：没有侧边导航的一栏；对话区占满剩下的高度（沿用线程页的活动区样式）。 */
+
+.m-guest { gap: var(--m-space-3); }
+.m-guest__head {
+  display: grid;
+  gap: var(--m-space-2);
+  flex: none;
+}
+.m-guest__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--m-space-3);
+  flex-wrap: wrap;
+  font-size: var(--m-font-size-sm);
+}
+.m-guest__brand { font-weight: 600; }
+.m-guest__env { color: var(--m-fg-muted); overflow-wrap: anywhere; }
+.m-guest__bar .m-connection { margin: 0 0 0 auto; }
+.m-guest__title {
+  margin: 0;
+  font-size: var(--m-font-size-xl);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.m-guest__pending {
+  display: grid;
+  gap: var(--m-space-2);
+  flex: none;
+  padding: var(--m-space-3);
+  border: 1px solid var(--m-warning);
+  border-radius: var(--m-radius-lg);
+  background: var(--m-bg-elevated);
+  font-size: var(--m-font-size-sm);
+}
+.m-guest__pending-list {
+  display: grid;
+  gap: var(--m-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.m-guest__pending-list li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--m-space-2);
+  min-width: 0;
+}
+.m-guest__pending-list li span { min-width: 0; overflow-wrap: anywhere; }
+.m-guest__footer {
+  flex: none;
+  margin: 0;
+  color: var(--m-fg-muted);
+  font-size: var(--m-font-size-xs);
+  text-align: center;
+}
+
+/* 连接中、链接失效、连不上、本机地址：居中的一块说明。 */
+.m-guest__notice {
+  display: grid;
+  justify-items: center;
+  gap: var(--m-space-3);
+  max-width: 34rem;
+  margin: 18dvh auto 0;
+  padding: var(--m-space-5);
+  text-align: center;
+  background: var(--m-bg-elevated);
+  border: 1px solid var(--m-border);
+  border-radius: var(--m-radius-lg);
+}
+.m-guest__notice h1 { margin: 0; font-size: var(--m-font-size-xl); }
+.m-guest__notice p { margin: 0; color: var(--m-fg-muted); font-size: var(--m-font-size-sm); }
+/* 路由页里它就在页面顶部，不用再往下推。 */
+.m-guest__notice--inline {
+  margin-top: clamp(18px, 14dvh, 124px); background: transparent; border: 0; line-height: 1.65;
+}
+.m-guest__notice--inline > svg {
+  color: var(--m-fg-soft); background: var(--m-bg-sunken); border-radius: 16px;
+  width: 56px; height: 56px; padding: 15px; margin-bottom: 4px;
+}
+.m-guest__notice--warning { border-color: var(--m-warning); }
+.m-guest__notice--danger { border-color: var(--m-danger); }

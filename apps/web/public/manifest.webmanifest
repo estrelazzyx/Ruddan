@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Ruddan",
+  "short_name": "Ruddan",
+  "start_url": "/#/inbox",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f7f9",
+  "theme_color": "#182230",
+  "icons": [
+    { "src": "/marina-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any" },
+    { "src": "/marina-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "通知 · Notifications", "url": "/#/notifications" }
+  ]
+}

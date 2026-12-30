@@ -1,0 +1,11 @@
+{
+  "name": "@marina/pr-flow",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "PR 流转的纯逻辑：合并守卫（只能由人发起，且分支头没动）、issue 引用与关联回链（GitHub、GitLab、Jira、Linear）、评审意见与失败检查的一键回传、合并时按配置去掉智能体的署名尾注（FR-GIT-06、08、09、10，FR-ORG-14）",
+  "exports": {
+    ".": "./src/index.ts",
+    "./issues": "./src/issues.ts"
+  }
+}

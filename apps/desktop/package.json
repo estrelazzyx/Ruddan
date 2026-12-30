@@ -1,0 +1,17 @@
+{
+  "name": "@marina/desktop",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Ruddan 桌面壳（Tauri v2）：内嵌服务端作为 sidecar，界面与 Web 完全一致（FR-RMT-02）",
+  "scripts": {
+    "sidecar": "node scripts/pack-sidecar.mjs",
+    "app": "tauri build --config src-tauri/tauri.single.conf.json",
+    "app:windows": "node scripts/windows.mjs",
+    "app:home": "tauri build --config src-tauri/tauri.home.conf.json",
+    "icon": "node scripts/make-icon.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

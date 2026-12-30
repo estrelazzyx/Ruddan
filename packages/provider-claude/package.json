@@ -1,0 +1,14 @@
+{
+  "name": "@marina/provider-claude",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "原生协议层：Claude Code 驱动，直接对官方 claude 命令行的流式协议，不装 SDK",
+  "dependencies": {
+    "@marina/contracts": "0.0.1",
+    "@marina/provider-core": "0.0.1"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

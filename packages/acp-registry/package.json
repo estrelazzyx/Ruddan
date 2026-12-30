@@ -1,0 +1,11 @@
+{
+  "name": "@marina/acp-registry",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "ACP 注册表：目录、校验和核对、第三方代码提示与经校验的安装（FR-PRV-09、15）",
+  "dependencies": {},
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

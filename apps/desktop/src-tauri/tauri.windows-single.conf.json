@@ -1,0 +1,14 @@
+{
+  "bundle": {
+    "resources": {
+      "../resources/marina.exe": "marina-engine/marina.exe"
+    },
+    "icon": ["../resources/windows-icons/icon.ico"],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["English", "SimpChinese"]
+      }
+    }
+  }
+}

@@ -1,0 +1,72 @@
+/* 会话目录和入口页沿用同一阅读宽度。次要操作保留键盘焦点和触控目标。 */
+.m-app .m-page.m-inbox {
+  max-width: 886px; padding-block: clamp(16px,4vh,46px) 24px;
+  gap: 18px; grid-template-columns: minmax(0,1fr);
+}
+.m-app .m-inbox .m-page-head h1 { font-weight: 600; letter-spacing: -.4px; gap: 11px; }
+.m-app .m-inbox .m-page-head__count { color: var(--m-fg-muted); font-weight: 420; letter-spacing: 0; }
+.m-inbox-compose {
+  padding: 0 13px; height: 34px; background: var(--m-send-bg); color: var(--m-send-fg);
+  display: inline-flex; text-decoration: none; font-size: 13px; font-weight: 540; gap: 7px;
+  border-radius: 9px; align-items: center;
+}
+.m-inbox-compose:hover { opacity: .84; }
+@media (min-width: 640px) {
+  .m-app .m-inbox-compose { display: none; }
+}
+.m-inbox-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0;
+}
+.m-inbox-bar:empty { display: none; }
+.m-inbox-bar .m-inbox-hosts > summary {
+  color: var(--m-fg-soft); font-size: 13px; border-radius: 8px; background: var(--m-bg-panel);
+  padding: 8px 12px; border: 1px solid var(--m-hairline); list-style: none; gap: 7px;
+  align-items: center; display: flex; line-height: 1.2;
+}
+.m-inbox-bar .m-inbox-hosts > summary::-webkit-details-marker { display: none; }
+.m-inbox-bar .m-inbox-hosts > summary::after {
+  display: block; content: ""; height: 5px; width: 5px; border: 1px solid currentColor; border-width: 0 1px 1px 0;
+  transform: rotate(45deg); margin-left: 4px; margin-block-end: 2px;
+}
+.m-inbox-bar .m-inbox-hosts[open], .m-inbox-bar .m-host-notice { flex-basis: 100%; }
+.m-inbox-bar .m-inbox-hosts[open] > summary::after { transform: rotate(225deg); }
+.m-inbox-bar .m-inbox-filters { max-width: 100%; min-width: 0; flex: 1; }
+.m-inbox-bar .m-inbox-filters select {
+  flex: 0 1 auto; max-width: min(100%,245px); width: auto; padding: 3px 10px;
+  min-height: 34px; background: var(--m-bg-panel); border-color: var(--m-hairline); color: var(--m-fg-soft); font-size: 13px;
+}
+.m-app .m-inbox__list { gap: 0; }
+.m-app .m-inbox__card {
+  gap: 10px; padding: 16px 2px 19px; background: none; border-radius: 0; border-width: 1px 0 0;
+  border-color: var(--m-hairline);
+}
+.m-app .m-inbox__card[data-target] { border-radius: 10px; padding-inline: 12px; }
+.m-app .m-inbox__thread { width: fit-content; max-width: 100%; font-size: 16px; font-weight: 570; }
+.m-app .m-inbox__meta { margin-top: -6px; }
+.m-app .m-inbox__meta span:first-child {
+  max-width: min(58%,450px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.m-app .m-inbox__summary { font-weight: 400; color: var(--m-fg-soft); }
+.m-app .m-inbox__actions { gap: 6px; }
+.m-app .m-inbox__actions .m-btn { border-radius: 8px; font-weight: 500; }
+.m-app .m-inbox__actions .m-btn--primary {
+  background: var(--m-bg-selected); border-color: transparent; color: var(--m-fg);
+}
+.m-app .m-inbox__actions .m-btn--primary:not(:disabled):hover { background: var(--m-border); }
+.m-app .m-inbox__card-head .m-btn--ghost { font-weight: 450; color: var(--m-fg-muted); }
+.m-app .m-inbox__card-head .m-btn--ghost:hover { color: var(--m-fg); }
+@media (max-width:760px) {
+  .m-app .m-page.m-inbox { padding: 0; gap: 14px; }
+  .m-app .m-inbox .m-page-head h1 { font-size: 18px; }
+  .m-inbox-compose { height: 40px; padding-inline: 12px; flex: none; }
+  .m-inbox-bar { align-items: flex-start; }
+  .m-inbox-bar .m-inbox-filters { flex: 1 1 145px; }
+  .m-inbox-bar .m-inbox-filters select { flex: 1; width: auto; max-width: 100%; font-size: 14px; min-height: 38px; }
+  .m-inbox-bar .m-inbox-hosts > summary { min-height: 38px; }
+  .m-app .m-inbox__card { padding: 12px 0; }
+}
+.m-app .m-inbox .m-empty { min-height: min(400px,43vh); align-content: center; gap: 10px; }
+.m-app .m-inbox .m-empty__title { display: grid; gap: 18px; justify-items: center; font-size: 19px; font-weight: 530; }
+.m-app .m-inbox .m-empty__title .m-glyph { color: var(--m-fg-muted); }
+.m-app .m-inbox .m-empty__description { margin: 0; max-width: 35ch; }
+.m-app .m-inbox .m-empty__action .m-btn { font-size: 13px; font-weight: 450; }

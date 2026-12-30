@@ -1,0 +1,37 @@
+.m-work-mode {
+  position: relative; display: inline-flex; gap: 4px; align-items: center; justify-content: center;
+  flex: none; padding-inline: 8px; min-height: 34px; border-radius: 8px; color: var(--m-fg-muted);
+  font: 500 13px/1 var(--m-font-sans); white-space: nowrap;
+}
+.m-work-mode select { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.m-work-mode:not([data-mode=chat]), .m-work-mode:hover { background: var(--m-bg-selected); color: var(--m-fg); }
+.m-work-mode:focus-within { outline: 2px solid var(--m-fg); outline-offset: 1px; }
+.m-work-mode:has(:disabled) { opacity: .6; }
+.m-work-mode select:disabled { cursor: default; }
+.m-work-bar {
+  display: flex; flex-wrap: wrap; gap: 3px; padding: 3px 5px 3px 10px; align-items: center;
+  background: var(--m-bg-panel); border: 1px solid var(--m-border); border-radius: 12px;
+  min-width: 0; font-size: 13px;
+}
+.m-work-bar > span, .m-work-bar > details { min-width: 68px; flex: 1; }
+.m-work-bar > details > summary { display: flex; gap: 7px; align-items: center; cursor: pointer; min-height: 32px; }
+.m-work-bar summary b { flex: none; font-weight: 550; }
+.m-work-bar summary span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--m-fg-muted); }
+.m-work-bar > details[open] { flex-basis: 100%; }
+.m-work-bar > details[open] summary span { display: none; }
+.m-work-bar p { margin: 0 4px 6px; overflow: auto; max-height: min(22dvh,150px); white-space: pre-wrap; overflow-wrap: anywhere; }
+.m-work-bar .m-btn { padding-inline: 8px; min-height: 32px; }
+.m-work-warning { color: var(--m-fg-muted); font-size: 13px; margin: 3px 6px; }
+@media (pointer: coarse) {
+  .m-work-mode, .m-work-bar .m-btn, .m-work-bar > details > summary { min-height: 40px; }
+}
+@media (max-width: 520px) {
+  .m-work-mode { padding-inline: 5px; gap: 2px; }
+  .m-start .m-create__toolbar:has(.m-work-mode) .m-start-folder span { display: none; }
+  .m-start .m-create__toolbar:has(.m-work-mode) .m-start-folder { flex: none; justify-content: center; }
+}
+@media (max-width: 365px) {
+  .m-work-mode { padding-inline: 3px; font-size: 12px; }
+  .m-start .m-create__toolbar:has(.m-work-mode) .m-start-send { padding-inline: 9px; }
+  .m-work-bar .m-btn { padding-inline: 6px; }
+}

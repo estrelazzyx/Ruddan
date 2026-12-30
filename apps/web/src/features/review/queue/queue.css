@@ -1,0 +1,30 @@
+.m-queue__search { display: grid; align-items: center; min-width: 0; }
+.m-queue__search .m-glyph { grid-area: 1/1; pointer-events: none; color: var(--m-fg-muted); margin-left: 12px; z-index: 1; }
+.m-queue__search input.m-input {
+  grid-area: 1/1; padding-inline: 39px 10px; min-height: 40px; width: 100%; min-width: 0; font-size: 14px;
+  border-radius: 10px; background: var(--m-bg-panel); border-color: var(--m-hairline);
+}
+.m-review.m-queue h2 { display: flex; gap: 9px; align-items: baseline; font-size: 15px; font-weight: 570; margin: 8px 0 9px; }
+.m-queue h2 span { color: var(--m-fg-muted); font-size: 13px; font-weight: 430; }
+.m-queue .m-review__item {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto auto; align-items: center; gap: 14px;
+  border: none; border-radius: 0; border-block-start: 1px solid var(--m-hairline);
+  background: transparent; padding: 14px 5px; margin: 0;
+}
+.m-queue .m-review__item:hover { background: var(--m-bg-hover); }
+.m-queue .m-project-mark { height: 29px; width: 29px; font-size: 12px; border-radius: 8px; }
+.m-queue__detail { min-width: 0; }
+.m-queue__detail strong { font-size: 15px; font-weight: 520; }
+.m-queue__detail bdi, .m-queue__detail strong { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-queue .m-review__item small, .m-queue__open { display: flex; gap: 5px; align-items: center; font-size: 13px; font-weight: 420; }
+.m-queue__detail .m-glyph { margin-left: 6px; }
+.m-queue__open { color: var(--m-fg-muted); margin-left: 8px; }
+.m-queue .m-review__item:hover .m-queue__open { color: var(--m-fg); }
+@media (max-width:760px) {
+  .m-queue .m-review__item { gap: 8px; padding: 13px 0; }
+  .m-queue .m-project-mark { width: 23px; height: 23px; border-radius: 6px; font-size: 10px; }
+  .m-queue .m-review__item small { font-size: 12px; }
+  .m-queue__open { margin: 0; font-size: 0; gap: 0; }
+  .m-queue__search input.m-input { font-size: 16px; }
+  .m-queue__detail strong { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+}

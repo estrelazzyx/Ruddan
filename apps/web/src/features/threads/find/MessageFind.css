@@ -1,0 +1,38 @@
+.m-message-find {
+  --find-size: 30px;
+  flex: none;
+  border-bottom: 1px solid var(--m-hairline);
+  background: var(--m-bg-panel);
+  padding: 5px 8px;
+  font-size: 12px;
+  color: var(--m-fg-soft);
+}
+.m-message-find > div {
+  display: flex; align-items: center; min-width: 0; gap: 3px;
+}
+.m-message-find input {
+  min-width: 0; flex: 1; width: 0; padding: 5px 7px;
+  border: 1px solid var(--m-border); border-radius: 6px;
+  outline-offset: -1px; font: inherit; font-size: 13px; color: var(--m-fg); background: var(--m-bg);
+}
+.m-message-find button {
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--m-fg); border: 0; border-radius: 5px; cursor: pointer;
+  width: var(--find-size); height: var(--find-size); padding: 0; background: transparent;
+}
+.m-message-find [data-message-prev] svg { transform: rotate(180deg); }
+.m-message-find button:hover { background: var(--m-bg-hover); }
+.m-message-find button:disabled { cursor: default; color: var(--m-fg-muted); opacity: .6; }
+.m-message-find [role=status] { font-variant-numeric: tabular-nums; padding-inline: 2px; }
+.m-message-find__older { justify-content: space-between; flex-wrap: wrap; }
+.m-message-find__older button { width: auto; color: var(--m-accent); }
+.m-transcript__wrap:has(> .m-message-find) { grid-template-rows: auto minmax(0,1fr); }
+.m-transcript__wrap[data-sync]:not([data-sync=live]):has(> .m-message-find) {
+  grid-template-rows: auto auto minmax(0,1fr);
+}
+::highlight(ruddan-chat-hit) { background: #ffcc59; color: #322810; }
+[data-message-hit=line] { outline: 2px solid var(--m-accent); outline-offset: 1px; }
+@media (pointer:coarse) {
+  .m-message-find { --find-size: 44px; padding: 3px 4px; }
+  .m-message-find input { font-size: 16px; }
+}

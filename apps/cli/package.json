@@ -1,0 +1,21 @@
+{
+  "name": "@marina/cli",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Ruddan 命令行（基础 CLI）：配对、环境与路由、线程、待办；人与脚本共用，--json 给统一回执",
+  "bin": {
+    "ruddan": "./src/main.ts",
+    "marina": "./src/main.ts"
+  },
+  "dependencies": {
+    "@marina/client-runtime": "0.0.1",
+    "@marina/connect": "0.0.1",
+    "@marina/contracts": "0.0.1",
+    "@marina/remote-auth": "0.0.1"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.0",
+    "ws": "^8.18.0"
+  }
+}

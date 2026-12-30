@@ -1,0 +1,45 @@
+/* 管理页统一采用返回路径、标题与主操作、正文的顺序。 */
+.m-app .m-page.m-manage {
+  grid-template-columns: minmax(0,1fr); align-content: start; gap: 18px; width: 100%; max-width: 886px;
+  padding-block: clamp(16px,4vh,46px) 32px;
+}
+.m-app .m-manage > .m-page-head { min-height: 34px; align-items: center; gap: 12px; }
+.m-app .m-manage .m-page-head h1 { font-size: 22px; font-weight: 610; letter-spacing: -.4px; }
+.m-manage .m-page-head :is(.m-btn, .m-action-link) { min-height: 34px; line-height: 1.4; border-radius: 8px; font-size: 13px; }
+.m-manage .m-page-head .m-btn:not(.m-btn--primary,.m-btn--danger,.m-btn--ghost) {
+  background: var(--m-bg-panel); border-color: var(--m-hairline);
+}
+.m-manage .m-page-head .m-btn:not(:disabled,.m-btn--danger,.m-btn--primary):hover { background: var(--m-bg-hover); }
+.m-app a.m-action-link, .m-app a.m-jump-back {
+  display: inline-flex; align-items: center; justify-content: center; justify-self: start;
+  gap: 7px; color: var(--m-fg-soft); font-size: 13px; text-decoration: none; min-height: 30px;
+}
+.m-app a.m-action-link {
+  min-height: 34px; padding: 5px 11px; border-radius: 8px; border: 1px solid var(--m-hairline);
+  background: var(--m-bg-panel); color: var(--m-fg); font-weight: 490;
+}
+.m-app a.m-action-link:hover { background: var(--m-bg-hover); }
+.m-app a.m-action-link--primary { background: var(--m-send-bg); color: var(--m-send-fg); border: none; padding-inline: 14px; }
+.m-app a.m-action-link--primary:hover { opacity: .84; }
+.m-app a.m-jump-back { color: var(--m-fg-muted); margin-bottom: -12px; }
+.m-app a.m-jump-back:hover { color: var(--m-fg); }
+.m-manage .m-page-head__side { min-width: 0; gap: 7px; }
+.m-app .m-manage .m-settings__group, .m-app .m-manage .m-pair__group {
+  background: none; padding: 21px 0 8px; gap: 16px; border: none; border-top: 1px solid var(--m-hairline);
+  min-width: 0; grid-template-columns: minmax(0,1fr); border-radius: 0; box-shadow: none;
+}
+.m-app .m-manage :is(.m-settings__group,.m-pair__group) h2 { font-size: 16px; font-weight: 570; }
+.m-manage .m-empty { align-content: center; min-height: min(380px,48vh); padding: 16px; gap: 12px; }
+.m-manage .m-empty__title { display: grid; justify-items: center; gap: 17px; font-weight: 570; font-size: 18px; }
+.m-manage .m-empty__title .m-glyph { color: var(--m-fg-muted); }
+.m-manage .m-empty__description { margin: 0; max-width: 48ch; line-height: 1.68; }
+.m-manage .m-empty__action { margin-top: 6px; }
+.m-manage :is(button, a, input, select, summary) { scroll-margin-block: 24px; }
+@media (max-width:760px) {
+  .m-app .m-page.m-manage { padding-block: 0 18px; gap: 15px; }
+  .m-app .m-manage .m-page-head h1 { font-size: 18px; }
+  .m-app .m-manage :is(.m-action-link, .m-page-head .m-btn) { min-height: 40px; }
+  .m-app a.m-jump-back { min-height: 36px; margin-top: -10px; margin-bottom: -10px; }
+  .m-manage :is(button, a, input, select, summary) { scroll-margin-block: 64px calc(90px + var(--m-safe-bottom)); }
+  .m-manage .m-empty { padding-inline: 0; }
+}

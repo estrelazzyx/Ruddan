@@ -1,0 +1,13 @@
+{
+  "name": "@marina/notify-core",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "通知核心（WP-10）：五类触发、按类型开关、隐私模式、同类合并、免打扰、可补拉的持久队列；不依赖任何传输",
+  "dependencies": {
+    "@marina/contracts": "0.0.1"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

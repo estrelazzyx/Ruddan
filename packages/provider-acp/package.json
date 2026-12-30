@@ -1,0 +1,14 @@
+{
+  "name": "@marina/provider-acp",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Agent Client Protocol 通用驱动：任何会说 ACP 的智能体都走它，直接讲协议，不装 SDK",
+  "dependencies": {
+    "@marina/contracts": "0.0.1",
+    "@marina/provider-core": "0.0.1"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

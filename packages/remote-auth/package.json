@@ -1,0 +1,13 @@
+{
+  "name": "@marina/remote-auth",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "鉴权与配对（WP-3）：作用域会话、配对码、短时票据、设备证明密钥、设备角色、吊销、访客链接",
+  "dependencies": {
+    "@marina/contracts": "0.0.1"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

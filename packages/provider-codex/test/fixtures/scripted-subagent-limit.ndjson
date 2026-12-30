@@ -1,0 +1,9 @@
+{"method":"item/started","params":{"threadId":"thr-1","turnId":"turn-3","startedAtMs":1700000020000,"item":{"id":"item-sub-1","type":"subAgentActivity","kind":"started","agentPath":"reviewer","agentThreadId":"thr-sub-1"}}}
+{"method":"item/started","params":{"threadId":"thr-sub-1","turnId":"turn-sub-1","startedAtMs":1700000020100,"item":{"id":"item-sub-cmd","type":"commandExecution","command":"npm test","cwd":"/tmp/proj","status":"inProgress","commandActions":[]}}}
+{"method":"item/agentMessage/delta","params":{"threadId":"thr-sub-1","turnId":"turn-sub-1","itemId":"item-sub-msg","delta":"子智能体自己的话，不该混进父线程。"}}
+{"method":"turn/completed","params":{"threadId":"thr-sub-1","turn":{"id":"turn-sub-1","status":"completed","items":[]}}}
+{"id":201,"method":"item/commandExecution/requestApproval","params":{"threadId":"thr-sub-1","turnId":"turn-sub-2","itemId":"item-sub-cmd-2","command":"git push","cwd":"/tmp/proj","startedAtMs":1700000020200}}
+{"method":"item/completed","params":{"threadId":"thr-1","turnId":"turn-3","completedAtMs":1700000020300,"item":{"id":"item-sub-1","type":"subAgentActivity","kind":"completed","agentPath":"reviewer","agentThreadId":"thr-sub-1"}}}
+{"method":"account/rateLimits/updated","params":{"rateLimits":{"planType":"plus","primary":{"usedPercent":100,"windowDurationMins":300,"resetsAt":1900000000},"secondary":{"usedPercent":40,"windowDurationMins":10080,"resetsAt":1901000000}}}}
+{"method":"error","params":{"threadId":"thr-1","turnId":"turn-3","error":{"message":"You've hit your usage limit","codexErrorInfo":"usageLimitExceeded"},"willRetry":false}}
+{"method":"turn/completed","params":{"threadId":"thr-1","turn":{"id":"turn-3","status":"failed","items":[],"error":{"message":"You've hit your usage limit","codexErrorInfo":"usageLimitExceeded","additionalDetails":"重置时间见额度页"}}}}

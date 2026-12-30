@@ -1,0 +1,15 @@
+{
+  "name": "@marina/review-core",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Ruddan 变更包的核心逻辑：统一 diff 解析、行内批注与回传、验证证据与过期判定、提交与 PR 描述组装（FR-REV）。",
+  "exports": {
+    ".": "./src/index.ts",
+    "./summary": "./src/summary.ts",
+    "./command-display": "./src/command-display.ts"
+  },
+  "dependencies": {
+    "@marina/contracts": "*"
+  }
+}

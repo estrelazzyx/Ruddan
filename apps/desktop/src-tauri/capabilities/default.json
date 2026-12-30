@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "不给窗口里的网页任何原生能力：界面只经本机回环上的连接与服务端说话，文件、进程与凭据都归服务端独占（DP-1）。这里也不把任何远程来源列进来，所以从 http://127.0.0.1 加载的界面拿不到 IPC。",
+  "windows": ["main"],
+  "permissions": []
+}

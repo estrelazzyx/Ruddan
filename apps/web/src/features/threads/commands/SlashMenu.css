@@ -1,0 +1,78 @@
+.m-slash {
+  position: fixed;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  box-sizing: border-box;
+  min-width: 0;
+  color: var(--m-fg);
+  background: var(--m-bg-elevated);
+  border: 1px solid var(--m-border);
+  border-radius: 13px;
+  font-size: 13px;
+  line-height: 1.35;
+  box-shadow: var(--m-shadow-menu);
+  overflow: hidden;
+}
+.m-slash button {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.m-slash__head, .m-slash [role=option] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.m-slash__head {
+  flex: none;
+  padding-left: 10px;
+  color: var(--m-fg-muted);
+  font-size: 12px;
+}
+.m-slash__head strong { margin-right: auto; font-weight: 600; }
+.m-slash__head button { width: 34px; height: 32px; text-align: center; font-size: 19px; }
+.m-slash [role=listbox] {
+  position: relative;
+  overscroll-behavior: contain;
+  overflow: auto;
+  touch-action: pan-y;
+}
+.m-slash [role=option] {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  overflow-wrap: anywhere;
+}
+.m-slash [role=option] code {
+  color: var(--m-accent);
+  flex: 0 0 11ch;
+  font: 500 13px ui-monospace, monospace;
+}
+.m-slash [role=option] small {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--m-fg-muted);
+}
+@media (hover: hover) {
+  .m-slash button:hover { background: var(--m-bg-hover); }
+}
+.m-slash button[aria-selected=true] { background: color-mix(in srgb, var(--m-accent) 12%, var(--m-bg-elevated)); }
+@media (max-width: 639px), (pointer: coarse) {
+  .m-slash [role=option], .m-slash__head button { min-height: 44px; }
+  .m-slash__head button { width: 44px; }
+  .m-slash__head span { display: none; }
+}
+/* 软键盘只留一行时，将关闭放到右侧，完整保留一行触摸区域。 */
+.m-slash[data-compact] { flex-direction: row; }
+.m-slash[data-compact] .m-slash__head { order: 1; padding: 0; }
+.m-slash[data-compact] .m-slash__head :is(strong, span) { display: none; }
+.m-slash[data-compact] [role=listbox] { flex: 1; min-width: 0; }
+.m-slash[data-compact] [role=option] { padding: 3px 4px; gap: 4px; font-size: 12px; }
+.m-slash[data-compact] code { flex-basis: auto; }

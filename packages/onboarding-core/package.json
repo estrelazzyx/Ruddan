@@ -1,0 +1,15 @@
+{
+  "name": "@marina/onboarding-core",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "首启向导与设置作用域的核心逻辑：首启向导的状态机与文案（FR-INS-03、04、05）、打开或克隆项目、设置分设备级与环境级（FR-OPS-01、02）",
+  "dependencies": {
+    "@marina/contracts": "0.0.1"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./messages": "./src/messages.ts",
+    "./guidance": "./src/guidance.ts"
+  }
+}

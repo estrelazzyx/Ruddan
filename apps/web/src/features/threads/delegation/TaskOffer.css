@@ -1,0 +1,6 @@
+.m-task-offer { display: grid; gap: 8px; padding-block: 10px; min-width: 0; }
+.m-task-offer pre {
+  min-width: 0; max-height: 7.6em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  font: inherit; padding: 9px; background: var(--m-bg-panel); border-radius: 8px;
+}
+.m-task-offer small { color: var(--m-fg-muted); }

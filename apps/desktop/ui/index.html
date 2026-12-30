@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ruddan</title>
+  <style>
+    :root { color-scheme: light dark; --paper: #fafafa; --ink: #18181b; --secondary: #52525b; --rule: #e4e4e7; --panel: #fff; }
+    @media (prefers-color-scheme: dark) {
+      :root { --paper: #19191b; --ink: #fafafa; --secondary: #c4c4cb; --rule: #39393f; --panel: #222225; }
+    }
+    body { display: grid; min-height: 100vh; place-items: center; margin: 0; background: var(--paper); color: var(--ink);
+      font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+    main { max-width: 29rem; min-width: 0; padding: 24px clamp(20px, 7vw, 48px); }
+    header { font-weight: 600; color: var(--secondary); font-size: 14px; }
+    h1 { font-size: 23px; line-height: 1.4; margin: 10px 0 14px; }
+    p { color: var(--secondary); margin: 12px 0; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px 16px; margin: 8px 0 0; background: var(--panel);
+      border: 1px solid var(--rule); border-radius: 10px; }
+    code { font: 14px/1.6 ui-monospace, "SFMono-Regular", Consolas, monospace; user-select: all; }
+    #remote, #remote:target ~ #local { display: none; }
+    #remote:target { display: block; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>Ruddan</header>
+    <section id="remote">
+      <h1>无法打开远程环境</h1>
+      <p>请在浏览器里确认主机地址可以打开，再用同一地址重试。只保留 HTTP 或 HTTPS 地址和路径，去掉账号、密码、查询参数和片段。</p>
+      <pre><code>--url https://ruddan.example.org</code></pre>
+      <p>远程模式无需启动本机服务。</p>
+    </section>
+    <section id="local">
+      <h1>本机服务未能启动</h1>
+      <p>请确认安装目录可以读取，数据目录可以写入，然后重新打开 Ruddan。默认数据目录是主目录下的 <code>.marina/data</code>。</p>
+      <p>如果已安装命令行工具，运行以下命令检查服务状态、程序位置和日志路径。</p>
+      <pre><code>ruddan doctor</code></pre>
+    </section>
+  </main>
+</body>
+</html>

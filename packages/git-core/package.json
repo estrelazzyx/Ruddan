@@ -1,0 +1,10 @@
+{
+  "name": "@marina/git-core",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Ruddan 的本地 Git 操作封装：状态、diff、暂存、提交、推送、分支、远端与托管平台识别（FR-GIT-01、02、03 的本地部分）。",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

@@ -1,0 +1,62 @@
+.m-app .m-page.m-changes { max-width: 1140px; row-gap: 13px; }
+.m-changes__return {
+  display: flex; min-width: 0; gap: 12px; align-items: center; margin-bottom: -6px;
+}
+.m-changes__return .m-jump-back:first-child { flex: none; }
+.m-changes__return .m-jump-back:last-child { padding-left: 12px; border-left: 1px solid var(--m-hairline); }
+.m-app .m-changes__return a.m-jump-back { min-width: 0; margin: 0; min-height: 38px; }
+.m-changes__return bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.m-app .m-changes > .m-jump-back { max-width: 100%; white-space: nowrap; margin-bottom: -6px; }
+.m-changes > .m-jump-back bdi {
+  min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  padding-left: 10px; margin-left: 4px; border-left: 1px solid var(--m-border);
+}
+.m-changes .m-page-head h1 { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; }
+.m-changes .m-page-head h1 bdi { font-size: 14px; font-weight: 460; color: var(--m-fg-muted); }
+.m-changes .m-review__tabs {
+  border-bottom: 1px solid var(--m-hairline); gap: 15px; align-items: stretch; min-width: 0;
+}
+.m-changes .m-review__tabs .m-btn {
+  border-radius: 0; min-height: 40px; background: transparent; color: var(--m-fg-muted); border: none;
+  box-shadow: none; font-size: 13px; font-weight: 470; padding: 5px 4px 9px;
+}
+.m-changes .m-review__tabs [aria-pressed=true] {
+  color: var(--m-fg); font-weight: 570; box-shadow: inset 0 -2px var(--m-fg);
+}
+.m-changes .m-review__tabs .m-btn:not(:disabled):hover { background: transparent; color: var(--m-fg); }
+.m-changes__summary { font-size: 13px; color: var(--m-fg-soft); gap: 7px; }
+.m-changes__summary strong { font-weight: 560; }
+.m-changes__summary code { font-size: 12px; margin-right: auto; color: var(--m-fg-muted); }
+.m-changes > small { line-height: 1.45; font-size: 13px; }
+.m-changes > small + small { margin-top: -9px; }
+.m-changes__tools { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; align-items: start; }
+.m-changes__tools:empty { display: none; }
+.m-changes__tools .m-review__tour { border: 1px solid var(--m-hairline); background: var(--m-bg-panel); border-radius: 9px; padding: 0; }
+.m-changes__tools .m-review__tour:is([open],:only-child) { grid-column: 1/-1; }
+.m-changes__tools .m-review__tour > summary { padding: 12px; font-weight: 500; font-size: 13px; color: var(--m-fg-soft); }
+.m-changes__tools .m-review__tour[open] { padding: 0 14px 12px; background: var(--m-bg); }
+.m-changes__tools .m-review__tour[open] > summary { padding-inline: 0; }
+.m-changes .m-review__layout { padding-top: 5px; gap: 20px; }
+.m-changes .m-review__layout aside { min-width: 0; }
+.m-changes .m-changes__file-head { font-size: 13px; font-weight: 560; margin: 5px 0 9px; }
+.m-changes__file-head span { margin-left: 5px; font-weight: 460; color: var(--m-fg-muted); }
+.m-changes .m-review__files { border: none; background: none; border-radius: 0; }
+.m-changes .m-review__file { border-radius: 8px; padding-inline: 8px; }
+.m-changes .m-review__file button { padding: 10px 0; gap: 7px; font: 12px/1.45 var(--m-font-mono); }
+.m-changes .m-review__file input { cursor: pointer; margin: 0; width: 15px; height: 15px; flex: none; }
+.m-changes .m-review__file[data-selected=true] { background: var(--m-bg-selected); color: var(--m-fg); }
+.m-changes .m-review__file[data-selected=true] button { font-weight: 570; }
+.m-changes .m-review__diff { min-width: 0; border-color: var(--m-hairline); border-radius: 12px; }
+.m-changes .m-review__diff h2 { background: var(--m-bg-panel); font-weight: 560; font-size: 13px; }
+.m-changes .m-review__diff p { padding-block: 10px; line-height: 1.6; }
+.m-changes__none { margin: 0; padding: 56px 12px; text-align: center; color: var(--m-fg-muted); }
+@media (max-width:760px) {
+  .m-changes .m-review__tabs { gap: 4px; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); }
+  .m-changes .m-review__tabs .m-btn { white-space: normal; line-height: 1.32; font-size: 12px; min-height: 44px; padding: 4px 0; }
+  .m-changes .m-review__file button { min-height: 43px; }
+  .m-changes .m-review__layout { gap: 13px; }
+  .m-changes .m-review__diff h2 { padding-block: 12px; }
+  .m-changes__tools { gap: 6px; }
+  .m-changes__tools .m-review__tour > summary { font-size: 12px; padding: 10px 6px; line-height: 1.65; }
+  .m-changes .m-page-head .m-review__bar { gap: 6px; }
+}

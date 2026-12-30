@@ -1,0 +1,15 @@
+{
+  "name": "@marina/ui",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Ruddan 的界面组件与设计令牌，供 Web、桌面、手机共用。",
+  "peerDependencies": {
+    "react": "^19.3.1"
+  },
+  "exports": {
+    ".": "./src/index.tsx",
+    "./tokens.css": "./src/tokens.css",
+    "./ui.css": "./src/ui.css"
+  }
+}

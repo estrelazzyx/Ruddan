@@ -1,0 +1,15 @@
+.m-race-tabs {
+  display: flex; align-items: stretch; padding: 3px; gap: 3px; min-width: 0; border-radius: 9px;
+  background: var(--m-bg-hover); border: 1px solid var(--m-hairline);
+}
+.m-race-tabs > button {
+  min-width: 0; flex: 1; display: grid; place-items: center; padding: 4px; border: 1px solid transparent; border-radius: 6px;
+  color: var(--m-fg-muted); font: 500 13px/1.25 var(--m-font-sans); background: none; min-height: 30px; cursor: pointer;
+}
+.m-race-tabs > button:hover { color: var(--m-fg); }
+.m-race-tabs > button[aria-pressed=true] {
+  background: var(--m-bg-elevated); border-color: var(--m-hairline); color: var(--m-fg); font-weight: 600;
+}
+@media (pointer: coarse), (max-width:639px) {
+  .m-race-tabs > button { min-height: 44px; }
+}

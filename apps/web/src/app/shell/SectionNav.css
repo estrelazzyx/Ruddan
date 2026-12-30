@@ -1,0 +1,90 @@
+.m-app .m-page.m-indexed {
+  --m-outline-offset: 36px;
+  width: min(100%, 994px); max-width: none; align-items: start; column-gap: clamp(26px, 4vw, 56px); row-gap: 0;
+  grid-template-columns: clamp(181px, 16vw, 208px) minmax(0,1fr);
+  padding-block: clamp(16px,4vh,46px) 56px;
+}
+.m-indexed > .m-page-head {
+  grid-column: 1/-1; min-height: 34px; margin-bottom: 28px; padding-bottom: 20px;
+  border-bottom: 1px solid var(--m-hairline);
+}
+.m-indexed > .m-page-head h1 { font-size: 22px; font-weight: 610; letter-spacing: -.4px; }
+.m-indexed > .m-page-head a {
+  display: inline-flex; align-items: center; min-height: 33px; padding-inline: 12px;
+  color: var(--m-fg); text-decoration: none; background: var(--m-bg-panel);
+  border: 1px solid var(--m-hairline); border-radius: 8px; font-size: 13px;
+}
+.m-indexed > .m-page-head a:hover { background: var(--m-bg-hover); }
+.m-indexed__outline {
+  min-width: 0; position: sticky; top: 26px; max-height: calc(100dvh - 52px); overflow-y: auto;
+  scrollbar-width: thin; overscroll-behavior: contain;
+}
+.m-section-nav, .m-indexed__related { display: grid; grid-template-columns: minmax(0,1fr); gap: 3px; }
+.m-indexed__related:not(:empty) { border-top: 1px solid var(--m-hairline); padding-top: 13px; margin-top: 14px; }
+.m-indexed__outline :is(a, button) {
+  display: flex; align-items: center; min-width: 0; gap: 10px; min-height: 37px; padding: 6px 10px; border-radius: 8px;
+  text-align: left; background: transparent; color: var(--m-fg-soft); border: none; outline-offset: -2px;
+  font: 13.5px/1.5 var(--m-font-sans); cursor: pointer; text-decoration: none; overflow-wrap: anywhere;
+}
+.m-indexed__outline svg { color: var(--m-fg-muted); }
+.m-indexed__related a svg:last-child { margin-left: auto; }
+.m-indexed__outline :is(a, button):hover { background: var(--m-bg-hover); color: var(--m-fg); }
+.m-section-nav button[aria-current] { background: var(--m-bg-selected); font-weight: 550; color: var(--m-fg); }
+.m-section-nav [aria-current] svg { color: var(--m-fg); }
+.m-indexed__back { display: none; }
+.m-indexed__body { display: grid; grid-template-columns: minmax(0,1fr); row-gap: 24px; min-width: 0; }
+.m-indexed__panel > :is(.m-card,.m-settings__group,.m-pair__group) {
+  min-width: 0; box-shadow: none; border-radius: 0; background: none; padding: 2px 1px 28px;
+  border: none; border-bottom: 1px solid var(--m-hairline); gap: 17px; grid-template-columns: minmax(0, 1fr);
+}
+.m-indexed__panel[hidden] { display: none !important; }
+.m-indexed__panel:not([hidden]) { display: contents; }
+.m-indexed__panel > :last-child { border-bottom: 0; }
+.m-section-nav__count { margin-left: auto; padding: 1px 7px; font-size: 12px; border-radius: 12px; color: var(--m-send-fg); background: var(--m-send-bg); }
+.m-indexed__panel h2:focus { outline: none; }
+.m-indexed__outline .m-section-nav button[aria-current] { box-shadow: inset 3px 0 var(--m-fg-soft); }
+.m-indexed__body :is(h2, input, button, select, summary, textarea, a) { scroll-margin-top: var(--m-outline-offset); }
+.m-indexed__body :where(.m-settings__group,.m-card,.m-pair__group) h2 { font-size: 17px; font-weight: 580; line-height: 1.45; }
+.m-indexed__body h2 + .m-form__hint { margin-top: -9px; }
+.m-indexed .m-btn--primary { background: var(--m-send-bg); border-color: transparent; color: var(--m-send-fg); }
+.m-indexed__body :is(.m-select,.m-input) { background-color: var(--m-bg-panel); border-color: var(--m-hairline); }
+.m-indexed .m-set-row, .m-indexed .m-set-row__text { min-width: 0; }
+.m-indexed .m-set-row__text { gap: 4px; }
+.m-app .m-settings :is(.m-set-row__label,.m-switch__label) { font-size: 14px; font-weight: 510; }
+.m-app .m-settings :is(.m-set-row__hint,.m-form__hint,.m-switch__desc) { max-width: 76ch; line-height: 1.56; font-size: 13px; }
+.m-app .m-settings__group .m-switch {
+  flex-direction: row-reverse; justify-content: space-between; align-items: center; gap: 18px; min-width: 0;
+}
+.m-app .m-settings__group .m-switch__text { min-width: 0; gap: 4px; }
+.m-app .m-settings__group .m-set-list { padding-left: 16px; border-left: 2px solid var(--m-hairline); }
+@media (max-width:990px) {
+  .m-app .m-page.m-indexed { grid-template-columns: minmax(0,1fr); --m-outline-offset: 104px; }
+  .m-indexed__outline { position: static; max-height: none; overflow: visible; margin: 0 0 24px; }
+  .m-section-nav, .m-indexed__related { grid-template-columns: repeat(auto-fit,minmax(min(142px,48%),1fr)); gap: 5px; }
+  .m-indexed__outline :is(a,button) { background: var(--m-bg-sunken); font-size: 13px; min-height: 40px; gap: 7px; }
+  .m-section-nav button[aria-current] { background: var(--m-bg-selected); }
+  .m-indexed__related:not(:empty) { border: none; padding: 0; margin-top: 5px; }
+  .m-indexed__related a { background: transparent; border: 1px solid var(--m-hairline); }
+  .m-indexed__back {
+    position: fixed; top: 0; left: 232px; right: 0; z-index: 4;
+    display: flex; align-items: center; gap: 6px; padding: 0 18px; height: 43px;
+    border: none; border-bottom: 1px solid var(--m-hairline); color: var(--m-fg-muted);
+    font: 13px var(--m-font-sans); cursor: pointer; background: var(--m-bg);
+  }
+  .m-indexed__back span { margin-right: auto; color: var(--m-fg); font-weight: 550; }
+  .m-app--compact .m-indexed__back { left: 52px; }
+}
+@media (max-width:760px) {
+  .m-app .m-page.m-indexed { padding-block: 0 12px; --m-outline-offset: 112px; }
+  .m-indexed > .m-page-head { margin-bottom: 15px; padding-bottom: 0; border: none; }
+  .m-indexed > .m-page-head h1 { font-size: 18px; }
+  .m-app .m-indexed__back { left: 0; top: 54px; padding-inline: 15px; }
+  .m-indexed__body { gap: 20px; }
+  .m-indexed__panel > :is(.m-card,.m-settings__group,.m-pair__group) { padding-bottom: 20px; gap: 15px; }
+  .m-indexed :is(input, button, select, summary, textarea, a) { scroll-margin-bottom: calc(80px + var(--m-safe-bottom)); }
+  .m-indexed__outline :is(a,button) { min-height: 42px; padding-inline: 8px; }
+  .m-indexed__related a svg:last-child { display: none; }
+}
+@media (max-width: 360px) {
+  .m-indexed__outline :is(a,button) { font-size: 12px; }
+}

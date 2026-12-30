@@ -1,0 +1,12 @@
+{
+  "name": "@marina/security-core",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "安全边界原语：工作区写入限定与读取授权（FR-SEC-04）、签名资源地址（FR-SEC-05）、日志脱敏（FR-SEC-03、7.5）、附件存放在项目目录之外（FR-WS-09）、不可信内容的边界（FR-SEC-02）",
+  "exports": {
+    ".": "./src/index.ts",
+    "./redact": "./src/redact.ts",
+    "./untrusted": "./src/untrusted.ts"
+  }
+}

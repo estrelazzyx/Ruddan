@@ -1,0 +1,17 @@
+.m-git-prefs { grid-template-columns: minmax(0, 1fr); min-width: 0; overflow-wrap: anywhere; }
+.m-prefs .m-git-prefs { border: 0; border-radius: 0; border-top: 1px solid var(--m-hairline); padding: 4px 0 0; background: transparent; }
+.m-git-prefs__path { font-size: var(--m-font-size-xs); color: var(--m-fg-muted); }
+.m-git-prefs__path summary { width: fit-content; cursor: pointer; }
+.m-git-prefs__path code { display: block; margin-top: 6px; user-select: all; overflow-wrap: anywhere; }
+.m-git-prefs h3 { margin: 0; font-size: var(--m-font-size-md); }
+.m-git-prefs .m-set-row__control { width: min(100%, 17rem); min-width: 0; }
+.m-git-prefs .m-select, .m-git-prefs input { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.m-git-prefs__prefix { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.m-git-prefs__sample, .m-git-prefs__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.m-git-prefs__sample { font-size: var(--m-font-size-xs); color: var(--m-fg-muted); }
+.m-git-prefs__sample code { color: var(--m-fg); overflow-wrap: anywhere; }
+.m-git-prefs [role="alert"] { color: var(--m-danger); }
+@media (pointer: coarse), (max-width: 480px) {
+  .m-git-prefs__path summary { line-height: 44px; }
+  .m-git-prefs .m-btn, .m-git-prefs input, .m-git-prefs .m-select { min-height: 44px; }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "ruddan",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Ruddan 本地优先的编码智能体控制台。",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.node.json && tsc -p apps/web/tsconfig.json",
+    "test": "node --test \"packages/**/*.test.ts\" \"apps/*/test/**/*.test.ts\" \"apps/*/src/**/*.test.ts\" \"install/**/test/*.test.mjs\" \"evals/**/*.test.mjs\"",
+    "build:web": "npm run build --workspace @marina/web",
+    "dev:web": "npm run dev --workspace @marina/web",
+    "build": "npm run build:web",
+    "prestart": "node scripts/ensure-web.mjs",
+    "start": "node apps/server/src/main.ts",
+    "dev:server": "node apps/server/src/main.ts --allow-origin http://127.0.0.1:5173 --allow-origin http://localhost:5173",
+    "test:smoke": "node tests/e2e/smoke.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "typescript": "^7.0.2"
+  }
+}

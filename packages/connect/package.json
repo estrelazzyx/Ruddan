@@ -1,0 +1,19 @@
+{
+  "name": "@marina/connect",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "远程连接（WP-17）：多路由规划、环境核实、配对凭据、连接器、局域网发现、Tailscale、SSH 隧道",
+  "dependencies": {
+    "@marina/client-runtime": "0.0.1",
+    "@marina/contracts": "0.0.1",
+    "@marina/remote-auth": "0.0.1"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.0",
+    "ws": "^8.18.0"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

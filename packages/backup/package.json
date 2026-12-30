@@ -1,0 +1,10 @@
+{
+  "name": "@marina/backup",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Ruddan 的备份与导出：一致的数据库快照，加与表结构无关、通用工具可读的导出（FR-ENV-06）。",
+  "bin": {
+    "marina-backup": "./src/cli.ts"
+  }
+}

@@ -1,0 +1,77 @@
+/* 空首页只显示任务输入。管理环境可从工具进入，已有的错误和连接状态仍然可见。 */
+.m-inbox[data-clear] .m-inbox-bar:not(:has(.m-inbox-hosts[open], [role=alert], .m-host-notice)),
+.m-inbox[data-clear] .m-inbox__list:empty { display: none; }
+.m-start {
+  width: min(100%, 680px); min-width: 0; justify-self: center; display: grid;
+  grid-template-columns: minmax(0,1fr); gap: 26px; padding: clamp(34px, calc(38dvh - 135px), 285px) 0 12px;
+}
+.m-start__header { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.m-start__header h1 {
+  margin: 0; font-size: clamp(24px, 2.45vw, 32px); letter-spacing: -.7px;
+  line-height: 1.4; font-weight: 580; text-align: center; text-wrap: balance;
+}
+.m-start__loading { display: grid; min-height: 155px; place-items: center; color: var(--m-fg-muted); font-size: 13px; }
+.m-start__failure { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: center; }
+.m-start__failure span { flex-basis: 100%; text-align: center; }
+.m-start .m-create { gap: 10px; }
+.m-start .m-create__prompt {
+  border-radius: 20px; padding: 14px 13px 12px; background: var(--m-bg-panel);
+  box-shadow: 0 3px 14px rgba(0,0,0,.04);
+}
+.m-start .m-create__prompt .m-create__body textarea { font-size: 16px; min-height: 79px; padding: 4px 6px; line-height: 1.55; }
+.m-start .m-create__toolbar { gap: 8px; justify-content: space-between; }
+.m-start .m-create__toolbar .m-model-button { max-width: min(51%, 268px); height: 38px; }
+.m-start-send, .m-start-folder, .m-start__toggle, .m-start__fold, .m-start__done {
+  display: inline-flex; align-items: center; justify-content: center; border: none;
+  background: none; color: var(--m-fg-soft); cursor: pointer; gap: 6px;
+  border-radius: 9px; min-height: 36px; font: 450 13px/1.4 var(--m-font-sans);
+}
+.m-start-send {
+  flex: none; padding: 0 14px; min-height: 36px; color: var(--m-send-fg);
+  background: var(--m-send-bg); border-radius: 18px; font-weight: 560; gap: 4px; white-space: nowrap;
+}
+.m-start-send:hover:enabled { opacity: .86; }
+.m-start-send:disabled { color: var(--m-fg-muted); background: var(--m-bg-selected); cursor: default; }
+.m-start-folder { min-width: 40px; max-width: 40%; padding-inline: 6px; }
+.m-start-folder span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.m-start :is(.m-start-folder,.m-start__toggle,.m-start__fold,.m-start__done):is(:hover,[aria-expanded=true]) {
+  background: var(--m-bg-hover); color: var(--m-fg);
+}
+.m-start__options { min-width: 0; display: grid; gap: 8px; grid-template-columns: minmax(0,1fr); }
+.m-start__toggle { color: var(--m-fg-muted); justify-self: start; padding-inline: 9px; font-size: 12.5px; }
+.m-start__toggle:disabled { cursor: default; }
+.m-start__panel {
+  display: grid; min-width: 0; grid-template-columns: minmax(0,1fr); gap: 14px; padding: 16px;
+  border: 1px solid var(--m-hairline); background: var(--m-bg-sunken); border-radius: 15px;
+}
+.m-start__panel .m-create__mode { display: grid; gap: 6px; }
+.m-start .m-mode { align-items: center; display: flex; flex-wrap: wrap; gap: 7px 14px; }
+.m-start .m-mode__hint { margin: 0; flex: 1 1 168px; }
+.m-start__label { color: var(--m-fg-muted); font-size: 12px; }
+.m-start__done { justify-self: end; padding-inline: 15px; background: var(--m-bg-panel); border: 1px solid var(--m-border); color: var(--m-fg); }
+.m-start[data-compact=true] { width: 100%; gap: 9px; padding: 0; }
+.m-start[data-compact=true] .m-start__header { justify-content: space-between; }
+.m-start__header h2 { margin: 0; font-size: 16px; }
+.m-start__fold { min-height: 40px; }
+.m-start:has(.m-start__panel), .m-inbox:has(.m-inbox-hosts[open]) .m-start { padding-top: 10px; }
+@media (max-width: 760px) {
+  .m-start { padding: clamp(14px, calc(36dvh - 146px), 172px) 0 0; gap: 20px; }
+  .m-start .m-create__prompt { padding: 12px 10px 9px; }
+  .m-start .m-create__toolbar { gap: 5px; }
+  .m-start .m-create__toolbar button, .m-start__panel .m-create__advanced summary, .m-start__toggle, .m-start__done { min-height: 40px; }
+  .m-start-send { padding-inline: 13px; border-radius: 20px; }
+  .m-start__panel { padding: 13px; }
+}
+@media (max-width: 470px) {
+  .m-start .m-create__toolbar .m-model-button { max-width: 46%; }
+  .m-start-folder { gap: 4px; max-width: 40%; padding-inline: 3px; }
+  .m-start .m-start-send svg { display: none; }
+  .m-start .m-create__toolbar { gap: 4px; }
+}
+@media (max-width: 365px) {
+  .m-start .m-create__toolbar .m-model-button { max-width: 44%; }
+  .m-start .m-create__toolbar .m-model-button__name { min-width: 34px; }
+  .m-start .m-start-folder { font-size: 12px; }
+  .m-start-send { padding-inline: 11px; }
+}
+@media (max-height: 450px) { .m-start { padding-top: 0; } }

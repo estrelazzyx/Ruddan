@@ -1,0 +1,71 @@
+.m-race, .m-race-box, .m-race-choices, .m-race-review, .m-race-option, .m-race-diff, .m-race-pair, .m-race-file {
+  display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; min-width: 0;
+}
+.m-race { container-type: inline-size; font-size: 13px; }
+.m-race :is(header, .m-race-stats, .m-race-name) {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; min-width: 0;
+}
+.m-race header > strong { min-width: 0; flex: 1 1 auto; }
+.m-race h3, .m-race strong { color: var(--m-fg); font-size: 13px; font-weight: 600; }
+.m-race label { gap: 5px; font-weight: 500; }
+.m-race :is(input, textarea, select) { min-width: 0; width: 100%; font-weight: 400; }
+.m-race select {
+  display: block; max-width: 100%; min-height: 32px; padding: 4px 8px; font: inherit;
+  background: var(--m-bg-elevated); border: 1px solid var(--m-hairline); border-radius: 7px; color: var(--m-fg);
+}
+.m-race-runs { display: flex; align-items: center; gap: 8px; }
+.m-race-runs > :is(select,small) { flex: 1 1 0; min-width: 0; }
+.m-race-runs > button { flex: none; }
+.m-race-option, .m-race-review {
+  padding: 10px 12px; background: var(--m-bg-panel); border: 1px solid var(--m-hairline); border-radius: 9px; gap: 6px;
+}
+.m-race-option[data-picked=true], .m-race [data-race-published] {
+  border-color: var(--m-accent); background: var(--m-bg-selected);
+}
+.m-race .m-model-button {
+  max-width: 100%; width: 100%; justify-content: flex-start; background: var(--m-bg-elevated); border: 1px solid var(--m-hairline);
+}
+.m-race :is(.m-race-name, .m-race-stats) { justify-content: flex-start; gap: 6px; font-size: 12px; }
+.m-race .m-race-name { font-weight: 550; }
+.m-race-name b, .m-race-review b {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; background: var(--m-bg-selected);
+  border-radius: 5px; border: 1px solid var(--m-hairline); font: 600 12px var(--m-font-mono);
+}
+.m-race .m-race-stats { color: var(--m-fg-muted); font-variant-numeric: tabular-nums; }
+.m-race-stats b { color: var(--m-success); font-weight: 550; }
+.m-race-stats i { color: var(--m-danger); font-style: normal; }
+.m-race summary { cursor: pointer; font-size: 12px; color: var(--m-fg-muted); }
+.m-race .m-race-prompt, .m-race-review p { max-height: 12rem; overflow: auto; white-space: pre-wrap; margin-block: 5px; }
+.m-race code { font: 12px/1.5 var(--m-font-mono); overflow-wrap: anywhere; }
+.m-race [role=alert] { color: var(--m-danger); }
+.m-race-link {
+  display: inline-flex; align-items: center; background: transparent; border: 0; cursor: pointer;
+  color: var(--m-accent); font: 500 12px/1.4 var(--m-font-sans); min-height: 30px; padding: 0 3px;
+}
+.m-race-link:hover { text-decoration: underline; }
+.m-race-diff, .m-race-publish { padding-block-start: 12px; border-top: 1px solid var(--m-hairline); }
+.m-race-file { gap: 6px; }
+.m-race-file .m-review__diff { min-width: 0; }
+.m-race-file .m-review__scroll { max-height: min(48dvh, 520px); overflow: auto; overscroll-behavior: contain; }
+.m-race-file .m-change-heading h2 { font-size: 12px; margin: 0; }
+@container (min-width: 430px) {
+  .m-race-choices { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .m-race-option { grid-template-rows: auto 1fr; }
+  .m-race-diff header select { width: auto; max-width: 57%; }
+}
+@container (min-width: 430px) {
+  .m-race-pair[data-columns="2"] { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .m-race-pair[data-columns="2"] .m-race-file { display: grid; grid-template-rows: subgrid; grid-row: span 2; }
+  .m-race-pair[data-columns="2"] .m-race-file > header { align-items: start; }
+  .m-race-pair[data-columns="2"] .m-review__diff[data-layout=unified][data-wrap=true] .m-review__line {
+    grid-template-columns: 3.5ch 3.5ch 2ch minmax(0,1fr);
+  }
+  .m-race-pair .m-review__hunk { padding-inline: 6px; font-size: 11px; }
+  .m-race-pair .m-change-heading h2 { padding: 8px; }
+}
+@media (pointer: coarse), (max-width: 639px) {
+  .m-race :is(button, select, input, summary) { min-height: 44px; }
+  .m-race :is(textarea, input) { font-size: 16px; }
+  .m-race summary { line-height: 22px; padding-block: 10px; }
+  .m-race-option { padding: 8px 10px; }
+}

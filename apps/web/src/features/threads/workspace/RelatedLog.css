@@ -1,0 +1,33 @@
+.m-related { display: flex; flex-direction: column; min-height: 0; min-width: 0; gap: 3px; }
+.m-related__scroll {
+  flex: 1; min-height: 0; min-width: 0; overflow: auto; scrollbar-width: thin; overflow-anchor: none;
+  font: 14px/1.62 var(--m-font-sans); overscroll-behavior: contain; overflow-wrap: anywhere;
+  padding: 9px 8px 9px 2px; display: flex; flex-direction: column; align-items: stretch; gap: 14px;
+}
+.m-related__scroll > * { flex: none; min-width: 0; }
+.m-related__scroll .m-msg--agent { font-size: inherit; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.m-related__scroll .m-msg--agent p, .m-related__scroll > p { margin: 0; white-space: pre-wrap; }
+.m-related__scroll .m-msg--agent pre { max-width: 100%; overflow: auto; }
+.m-related__scroll .m-related__mine {
+  white-space: pre-wrap; padding: 8px 11px; border-radius: 12px 12px 3px 12px;
+  max-width: 94%; align-self: end; background: var(--m-bg-selected);
+}
+.m-related__scroll details, .m-related__scroll small { color: var(--m-fg-muted); font-size: 12px; }
+.m-related__scroll summary { cursor: pointer; }
+.m-related__error { color: var(--m-danger); }
+.m-related__tools { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.m-related__tools > button, .m-related__scroll button.m-action-link { font-size: 12px; min-height: 30px; }
+.m-related__tools > button:disabled { color: var(--m-fg-muted); }
+@media (pointer: coarse) { .m-related__tools > button, .m-related__scroll button.m-action-link { min-height: 44px; } }
+.m-related button.m-action-link { display: inline-flex; align-items: center; gap: 4px; border: none; border-radius: 6px;
+  color: var(--m-accent); cursor: pointer; background: transparent; padding: 3px 6px; }
+.m-related button.m-action-link:hover { background: var(--m-bg-hover); }
+
+.m-related__scroll [data-reply-seq][data-selected] {
+  box-shadow: inset 2px 0 var(--m-accent); padding-inline-start: 8px;
+}
+.m-related__tools select {
+  flex: 1 1 96px; min-width: 90px; max-width: 100%; font-size: 12px;
+  min-height: 30px; padding-block: 3px; text-overflow: ellipsis;
+}
+@media (pointer: coarse) { .m-related__tools select { min-height: 44px; } }

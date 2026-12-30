@@ -1,0 +1,33 @@
+{
+  "name": "@marina/server",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Ruddan 服务端（环境）",
+  "dependencies": {
+    "@marina/delegation-core": "0.0.1",
+    "@marina/im-gateway": "0.0.1",
+    "@marina/git-core": "0.0.1",
+    "@marina/notify-core": "0.0.1",
+    "@marina/notify-webpush": "0.0.1",
+    "@marina/pr-flow": "0.0.1",
+    "@marina/review-core": "0.0.1",
+    "@marina/contracts": "0.0.1",
+    "@marina/onboarding-core": "0.0.1",
+    "@marina/provider-acp": "0.0.1",
+    "@marina/provider-claude": "0.0.1",
+    "@marina/provider-codex": "0.0.1",
+    "@marina/provider-core": "0.0.1",
+    "@marina/provider-opencode": "0.0.1",
+    "@marina/provider-pty": "0.0.1",
+    "@marina/remote-auth": "0.0.1",
+    "@marina/security-core": "0.0.1",
+    "@marina/trigger-core": "0.0.1",
+    "@marina/terminal-host": "0.0.1",
+    "node-pty": "^1.1.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.0"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "@marina/contracts",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "服务端与所有客户端共享的类型化契约（DP-2）",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

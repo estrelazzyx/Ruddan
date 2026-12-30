@@ -1,0 +1,13 @@
+{
+  "name": "@marina/notify-webpush",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Web Push（WP-10）：RFC 8291 消息加密、RFC 8292 VAPID、发送与订阅管理；由用户自己的服务端直接发往浏览器推送服务，只用 node:crypto",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "@marina/notify-core": "0.0.1"
+  }
+}
