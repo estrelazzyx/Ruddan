@@ -1,18 +1,22 @@
 # Ruddan
 
-在自己的电脑上使用 Claude Code、Codex 和 OpenCode。你可以从浏览器发起任务、查看终端、比较改动、处理审批，也可以配对另一台设备继续工作。
+在自己的电脑上使用 Claude Code、Codex 和 OpenCode。你可以从桌面应用或浏览器发起任务、查看终端、比较改动、处理审批，也可以配对另一台设备继续工作。
 
-[桌面版](#桌面版) · [源码启动](#启动本机服务) · [构建指南](BUILD.md) · [首次使用](#首次使用) · [常用入口](#常用功能在哪里) · [多智能体协作](#多智能体协作) · [聊天机器人](#在聊天机器人里派活和审批) · [开发与测试](#开发和验证) · [安全说明](SECURITY.md)
+[**下载桌面版**](https://github.com/estrelazzyx/Ruddan/releases/latest) · [安装说明](#桌面版) · [源码启动](#启动本机服务) · [构建指南](BUILD.md) · [首次使用](#首次使用) · [常用入口](#常用功能在哪里) · [多智能体协作](#多智能体协作) · [聊天机器人](#在聊天机器人里派活和审批) · [开发与测试](#开发和验证) · [安全说明](SECURITY.md)
 
 ## 桌面版
 
-桌面版自带本机服务，可以直接运行，无需安装 Node.js。下载源码时需要先[构建桌面版](BUILD.md#3-构建原生客户端)。在安装了对应平台工具链的仓库根目录运行 `npm ci` 和 `npm run build:all`，打开 `dist/<系统>-<架构>/`。
+在 [GitHub Releases](https://github.com/estrelazzyx/Ruddan/releases/latest) 下载适合你电脑的安装包。桌面版已内置本机服务和 Node.js。首次运行任务前，请安装并登录所选的智能体命令行工具。
 
-| 系统 | 使用方式 |
-| --- | --- |
-| Mac（macOS 13.5 起） | 打开 `Ruddan.dmg`，把 Ruddan 拖到「应用程序」。也可解压 `Ruddan.app.zip`。 |
-| Windows | 运行 `Ruddan-setup.exe`。 |
-| Debian 或 Ubuntu | 在安装包目录运行 `sudo apt install ./Ruddan.deb`，然后从应用菜单打开。 |
+| 系统 | R21 直接下载 | 安装方法 |
+| --- | --- | --- |
+| macOS 13.5 及以上 | [Apple 芯片与 Intel 通用版](https://github.com/estrelazzyx/Ruddan/releases/download/R21/Ruddan-R21-macOS-universal.dmg) | 打开 DMG，将 Ruddan 拖到「应用程序」。 |
+| Windows | [x64](https://github.com/estrelazzyx/Ruddan/releases/download/R21/Ruddan-R21-Windows-x64.exe) · [ARM64](https://github.com/estrelazzyx/Ruddan/releases/download/R21/Ruddan-R21-Windows-arm64.exe) | 运行 EXE 安装程序，需要 WebView2。 |
+| Debian 12 | [amd64](https://github.com/estrelazzyx/Ruddan/releases/download/R21/Ruddan-R21-Debian-amd64.deb) · [arm64](https://github.com/estrelazzyx/Ruddan/releases/download/R21/Ruddan-R21-Debian-arm64.deb) | 在下载目录运行 `sudo apt install ./文件名.deb`，请替换成实际文件名。 |
+
+[下载 SHA-256 校验清单](https://github.com/estrelazzyx/Ruddan/releases/download/R21/SHA256SUMS) · [签名与验证范围](https://github.com/estrelazzyx/Ruddan/releases/tag/R21)
+
+**从源码构建**　准备好[平台工具链](BUILD.md#3-构建原生客户端)后，在仓库根目录运行 `npm ci` 和 `npm run build:all`，再打开 `dist/<系统>-<架构>/`。
 
 **继续以前的对话**　打开「连接 / Connect → 启动与连接」（Mac 上按 `⌘⇧O`，Windows 和 Linux 上按 `Ctrl+Shift+O`）。选择「连接已有主机」，填入原来浏览器里的服务地址。若希望以后双击就回到这里，把「下次启动」改成「记住本次选择」。也可以选「每次询问」。[查看多窗口切换和仅远程启动方法](apps/desktop/README.md#启动与退出)。
 
@@ -20,7 +24,7 @@
 
 **Mac 系统通知**　在桌面版选「本机环境」，打开设置搜索「系统通知」，点击「允许系统通知」。窗口在后台时可以收到提醒，点通知返回对应对话或待办。若曾拒绝授权，在 Mac 的「系统设置 → 通知 → Ruddan」中更改。使用「连接已有主机」或 `--url` 打开的窗口不提供这个原生入口。
 
-桌面版首次打开时使用本机安装环境。源码启动的服务默认用项目里的 `.data/`，两个环境的对话各自保留。未配置发行证书的本地构建没有完成 Apple 公证或 Windows 发行签名。
+桌面版首次打开时使用本机安装环境。源码启动的服务默认用项目里的 `.data/`，两个环境的对话各自保留。R21 的 Mac 版使用本地临时签名，尚未通过 Apple 公证。Windows 安装包未做发行签名。
 
 ## 启动本机服务
 
