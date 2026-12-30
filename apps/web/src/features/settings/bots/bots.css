@@ -101,3 +101,16 @@
   .m-bots .m-bots__check { align-items: center; }
   .m-bots .m-bots__check input { margin-top: 0; }
 }
+
+.m-bots__public, .m-bots__public [data-webhook-progress] {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 7px; min-width: 0; line-height: 1.55;
+}
+.m-bots__public [data-webhook-progress] { gap: 1px; color: var(--m-fg-muted); }
+.m-bots__public [data-webhook-url], .m-bots__public pre {
+  background: var(--m-bg); padding: 8px 10px; border-radius: 6px; user-select: text;
+  color: var(--m-fg); font: 12px/1.6 var(--m-font-mono); overflow-wrap: anywhere; white-space: pre-wrap;
+}
+.m-bots__public pre { max-height: 34dvh; overflow: auto; margin: 8px 0; }
+.m-bots__connect :is(input,.m-input) { min-width: 0; max-width: 100%; }
+.m-bots__public summary { color: var(--m-accent); }
+.m-bots__public [data-webhook-help] { display: inline-block; color: var(--m-fg); white-space: nowrap; }

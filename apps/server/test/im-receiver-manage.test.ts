@@ -8,6 +8,7 @@ import { type ReceiverRoute } from '../src/im/relay/config.ts';
 import { managedConfig, pendingBinding, saveSuggestions } from '../src/im/relay/local-config.ts';
 import { manage } from '../src/im/relay/manage.ts';
 import { installation, type Policy } from '../src/im/relay/protocol.ts';
+import { waitFor } from './helpers.ts';
 import { BotReceiver } from '../src/im/relay/receiver.ts';
 
 function fixture(t:TestContext,n=3) {
@@ -162,4 +163,45 @@ it('重启读到向导备选 · 只有同一成员和会话的在线备选可见
   assert.equal(await pull(other,{revision:randomUUID()},true),null);
   assert.equal(await peer,null);
   assert.ok(await pull(source,{},true));
+});
+
+it('备选刚完成握手时等首个取件请求，只有真实在线且仍获授权的备选才展示',async t=>{
+  const {dir,routes,read,source,other,choice}=fixture(t,2);
+  saveSuggestions(dir,routes,choice);
+  let now=Date.now();
+  const posts:string[]=[];
+  const receiver=new BotReceiver({bindings:read(),database:':memory:',now:()=>now,fetch:async(url,init)=>{
+    assert.ok(String(url).includes(source.credentials.botToken!));
+    posts.push(JSON.parse(String(init?.body)).text);
+    return Response.json({ok:true});
+  }});
+  t.after(()=>receiver.close());
+  const policy:Policy={platform:'telegram',revision:randomUUID(),locale:'zh',cards:true,private:false,
+    chatIds:['88'],senderIds:['23'],approverIds:[]};
+  const pull=(b:ReceiverRoute,hello:boolean,change:Partial<Policy>={})=>{
+    const nonce=randomUUID();
+    return receiver.pull(b.id,{nonce,installation:installation(b.token,b.credentials,nonce),policy:{...policy,...change},hello},
+      new AbortController().signal);
+  };
+  await pull(source,true);
+  now+=22_000;
+  const send=async(change:Partial<Policy>|null,privacyCycle=false)=>{
+    const id=posts.length+1;
+    await pull(other,true);
+    const body=Buffer.from(JSON.stringify({update_id:id,message:{message_id:id,chat:{id:88},from:{id:23},text:'ruddan run PRIVATE'}}));
+    assert.equal((await receiver.receive(source.id,{headers:{'x-telegram-bot-api-secret-token':source.credentials.secret!},body})).status,200);
+    if (privacyCycle) await pull(other,true,{private:true});
+    if (change) void pull(other,false,change);
+    await waitFor(()=>posts.length===id,'离线回复');
+    assert.match(posts.at(-1)!,/任务已排队/);
+    assert.doesNotMatch(posts.at(-1)!,/PRIVATE/);
+    return posts.at(-1)!;
+  };
+  assert.match(await send({}),/开发机/);
+  assert.doesNotMatch(await send({private:true}),/开发机/);
+  assert.doesNotMatch(await send({senderIds:['42']}),/开发机/);
+  assert.doesNotMatch(await send({},true),/开发机/);
+  assert.doesNotMatch(await send(null),/开发机/);
+  assert.doesNotMatch(await send({revision:randomUUID()}),/开发机/);
+  assert.ok(await pull(source,true));
 });

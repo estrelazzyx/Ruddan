@@ -356,6 +356,16 @@ export class Delegations {
     return view(journal.byId(id));
   }
 
+  private checkRetry(child: string) {
+    // 中间任务失败时会先释放自己的占位，更深一层可能仍在执行、等审批或等待人工核实。
+    // 只检查这次尝试自己的子树，不阻塞同一父对话的其他委派。
+    const busy=this.journal.db.prepare(`WITH RECURSIVE family(id) AS (
+      SELECT ? UNION SELECT t.child FROM delegated_tasks t JOIN family f ON t.parent=f.id WHERE t.child IS NOT NULL
+    ) SELECT 1 FROM family f WHERE EXISTS (SELECT 1 FROM delegation_holds WHERE parent=f.id)
+      OR EXISTS (SELECT 1 FROM provider_tasks WHERE thread_id=f.id) LIMIT 1`).get(child);
+    if (busy) throw new RpcError('conflict', '上次尝试仍有未结束或待核实的子任务，请先在子对话里处理，再重试。');
+  }
+
   async control(input: DelegationControl, actor: Actor): Promise<DelegationTask> {
     const { commandId, threadId, taskId, action, attemptId } = input;
     const replay = this.journal.replay(commandId, input);
@@ -374,6 +384,7 @@ export class Delegations {
           throw new RpcError('conflict', '这场竞速已有发布记录，不能重新启动。');
         }
         if (deferred || row.task.state === 'failed' || row.task.state === 'pending') {
+          if (!deferred && row.child) this.checkRetry(row.child);
           agentSpec(this.core, row.input);
           if (row.input.linked) this.links.assertProject(threadId, row.input.linked.projectId);
           if (row.child && needsApproval(this.core, taskChild(this.core, row.child, row.input))) {

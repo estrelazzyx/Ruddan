@@ -80,6 +80,10 @@ export function chrome(directory, { deviceScaleFactor } = {}) {
       features: [{ name: 'prefers-color-scheme', value: viewport.colorScheme }],
     });
     if (mobile) await call('Emulation.setTouchEmulationEnabled', { enabled: true });
+    if (viewport.beforeLoad) {
+      await call('Page.enable');
+      await call('Page.addScriptToEvaluateOnNewDocument', { source: '(' + viewport.beforeLoad.toString() + ')()' });
+    }
     await call('Page.navigate', { url });
     async function evaluate(fn, ...args) {
       const expression = '(' + fn.toString() + ')(...' + JSON.stringify(args) + ')';

@@ -41,7 +41,7 @@ webkit2gtk = "3.1"
 # 有意不带的东西：
 # - tauri-plugin-shell / opener：窗口里的网页拿不到「起进程」的能力。服务端由壳自己用 std::process::Command 经启动器启动。
 # - tauri-plugin-updater：自更新要走 FR-ENV-13 的提交边界（快照、激活门、回滚），那是安装器那一块的事，不在这里另起一套。
-# - tauri-plugin-notification：系统通知怎么做（网页经消息请求、内容截断）见 apps/desktop-macos 的做法；这里还没接。
+# - tauri-plugin-notification：macOS 本机窗口通过 WebKit 的专用通道复用 Swift 端的系统通知。
 
 [profile.release]
 codegen-units = 1

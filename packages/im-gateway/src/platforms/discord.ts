@@ -15,6 +15,11 @@ function command(data: Record<string, unknown>): string {
   if (!Array.isArray(data.options) || !data.options.length) return name;
   if (data.options.length !== 1) return '';
   const option = obj(data.options[0]);
+  if (option.name === 'help') {
+    if (option.type !== 1 || option.value !== undefined || (option.options !== undefined &&
+        (!Array.isArray(option.options) || option.options.length))) return '';
+    return `${name} help`;
+  }
   if (option.name === 'status') {
     // 不把 status 的子参数当成另一条指令。即使参数形如 run … 也只能查询。
     if (typeof option.value === 'string') return `${name} status ${option.value}`;

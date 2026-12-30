@@ -324,9 +324,11 @@ export class Bindings {
 
   private view(rule: Rule): ImBinding {
     const {keyfile:_, ...safe} = rule;
-    const stats = this.db.prepare("SELECT (SELECT MAX(at) FROM im_inputs WHERE binding=?) AS received," +
-      "(SELECT MAX(at) FROM im_outputs WHERE binding=? AND state='sent') AS sent,"+
-      "(SELECT count(*) FROM im_jobs WHERE binding=? AND active=1) AS jobs").get(rule.id,rule.id,rule.id)!;
+    // 旧入口的记录仍在历史里，不能当成换绑或换凭据后的接通证据。
+    const stats = this.db.prepare("SELECT (SELECT MAX(at) FROM im_inputs WHERE binding=? AND revision=?) AS received," +
+      "(SELECT MAX(at) FROM im_outputs WHERE binding=? AND revision=? AND state='sent') AS sent,"+
+      "(SELECT count(*) FROM im_jobs WHERE binding=? AND active=1) AS jobs")
+      .get(rule.id,rule.revision,rule.id,rule.revision,rule.id)!;
     const saved = this.bundle(rule);
     const config = saved?.config;
     const relay:ConnectionState|undefined = saved?.relay && {url:saved.relay.url,...(this.connections.get(rule.id) ??

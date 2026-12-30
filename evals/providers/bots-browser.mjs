@@ -1,5 +1,7 @@
 // FR-ORG-07/08 · 使用独立浏览器配置、临时仓库和本机回环。所有出站请求由测试记录。
 import { it } from 'node:test';
+import './bots-https.mjs';
+import { publicCheck } from './bots-public.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -130,6 +132,7 @@ it('聊天机器人 · 接入六个平台，绑定具体版本、派活、成员
       const topic=width===320?{is_topic_message:true,message_thread_id:42}:{};
       const instructions=await page.evaluate(()=>document.querySelector('[data-bot-topic=telegram]')?.innerText);
       assert.match(instructions,width===320?/原话题/:/that topic/);
+      await publicCheck({page,host,bot,post,topic,width,deliveries,fit,snapshot});
       const task = {update_id:101,message:{from:{id:17},chat:{id:123},...topic,text:'/ruddan run ask-permission'}};
       assert.equal((await post(task)).ok,true);
       const card = () => deliveries.slice(start).find(a=>a.reply_markup);

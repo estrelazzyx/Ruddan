@@ -40,7 +40,7 @@ export class Replies {
   private readonly controller = new AbortController();
   private readonly fetcher:typeof fetch;
   constructor(request:typeof fetch) { this.fetcher=request; }
-  send(route:ReceiverRoute,event:Pick<PlatformEvent,'chatId'|'topicId'>,key:string,read:()=>string|null) {
+  send(route:ReceiverRoute,event:Pick<PlatformEvent,'chatId'|'topicId'>,key:string,read:()=>string|null,ready?:Promise<void>) {
     // 首次发送和换取平台凭证后都取当前允许的文本。撤销、过期或明确取消不会重试。
     const {signal}=this.controller;
     let skipped=false;
@@ -56,11 +56,15 @@ export class Replies {
         return null;
       }
     };
-    const text=readStatus();
-    if (!text) return Promise.resolve();
-    const done=sendPlatform(route.credentials,{chatId:event.chatId,topicId:event.topicId,text,readStatus},{
-      fetch:this.fetcher,signal,deliveryId:key,tokenScope:route,
-    }).catch(()=>{
+    const send=async()=>{
+      if (ready) await ready;
+      const text=readStatus();
+      if (!text) return;
+      return sendPlatform(route.credentials,{chatId:event.chatId,topicId:event.topicId,text,readStatus},{
+        fetch:this.fetcher,signal,deliveryId:key,tokenScope:route,
+      });
+    };
+    const done=send().catch(()=>{
       if (!skipped && !signal.aborted) console.error('[ruddan] 自托管收件提示未确认送达，请核对连接器和平台权限。');
     }).finally(()=>this.pending.delete(done));
     this.pending.add(done);

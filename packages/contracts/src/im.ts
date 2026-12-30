@@ -32,6 +32,7 @@ export interface ImBinding extends ImRule {
   /** 表示此绑定已具备卡片字段，平台授权与模板部署仍需在租户中确认。 */
   cardReady?: boolean;
   relay?: { url: string; state: 'connecting' | 'online' | 'offline' | 'paused'; lastConnectedAt: number | null };
+  /** 仅统计当前 revision。历史接入仍可在 recent 核对，不能证明新配置已生效。 */
   lastReceivedAt: number | null;
   lastDeliveredAt: number | null;
   activeJobs: number;

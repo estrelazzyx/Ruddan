@@ -6,6 +6,7 @@ import { Link } from '../../../lib/router.ts';
 import { useVisitState } from '../../../lib/useVisitState.ts';
 import { projectName } from '../../inbox/aggregate.ts';
 import { BotActivity } from './BotActivity.tsx';
+import { PublicCallback } from './PublicCallback.tsx';
 import { QuickReceiver } from './QuickReceiver.tsx';
 import { PendingTasks } from './PendingTasks.tsx';
 import { ButtonHelp, ReceiverDetails, RouteStatus } from './RouteStatus.tsx';
@@ -17,33 +18,32 @@ import { toTransportError, useTransportCall } from '../../threads/shared/hooks.t
 import { BotEditor, fields, platforms, rev, type Save } from './BotEditor.tsx';
 import './bots.css';
 
-function Instructions({rule,info}:{rule:ImBinding;info:ImListing}) {
+function Instructions({rule,info,seen}:{rule:ImBinding;info:ImListing;seen:boolean}) {
+  // 首条命令到达时保持配置区挂载。用户可能仍在复制转发规则或对照平台设置。
+  const [collapse]=useState(seen);
   const en=useLocale()==='en';
   const [copy,feedback]=useState('');
   const url=callback(rule, info.hostUrl);
   const route=approvalRoute(rule, info);
   const command=['discord','slack','telegram'].includes(rule.platform)?'/ruddan':'ruddan';
   const privateTasks=rule.privacy || info.notificationPolicy==='off' || info.notificationPolicy==='private';
-  return <div className="m-bots__connect">
+  const content=<div className="m-bots__connect">
     <div className="m-bots__head">
       <b>{rule.relay ? (en?'Receiver callback':'收件机回调地址') : (en?'Local destination':'本机回调地址')}</b>
       <Button size="sm" type="button" disabled={!url} onClick={async ()=>{
         try { await navigator.clipboard.writeText(url); feedback(en?'Copied':'已复制'); }
         catch { feedback(en?'Select the address and copy it.':'请选中地址手动复制。'); }
-      }}>{en?'Copy':'复制地址'}</Button>
+      }}>{rule.relay?(en?'Copy':'复制地址'):(en?'Copy local URL':'复制本机地址')}</Button>
     </div>
     <code data-bot-url="" tabIndex={0}>{url}</code>
     {copy && <span role="status">{copy}</span>}
     <p>{en?'Project':'目标项目'} <code dir="auto" data-bot-directory="">{rule.projectId}</code></p>
     <ReceiverDetails bot={rule}/>
+    {!rule.relay && <p>{en?'Use this loopback address only as the proxy target. Never expose the host or other routes.':
+      '上面的本机地址只供代理转发。请勿公开主机首页或其他接口。'}</p>}
+    <PublicCallback bot={rule} host={info.hostUrl}/>
     <ol>
-      {rule.relay ? <li>{en
-        ? 'Configure the same platform credentials and a dedicated receiver token on your own always-on machine. Once connected, point the platform to the HTTPS callback above.'
-        : '在常在线的收件机设置相同的平台凭据和独立收件令牌。连接成功后，把平台回调指向收件机的 HTTPS 入口。'}</li> : <>
-      <li>{en?'Forward only this exact path from your HTTPS endpoint. Keep the host’s other paths private.':'在你的 HTTPS 网关仅转发这个完整路径。不要公开主机根地址或其他接口。'}</li>
-      <li>{en?'Enter the public HTTPS URL in the bot console. The loopback address above is for local forwarding only.':'把对应的公网 HTTPS 地址填入机器人后台。上面的回环地址只用于本机转发。'}</li>
-      </>}
-      <li>{en?'Send a test task in an allowed chat. It uses your configured agent.':'从允许的会话派活。每次派活都会调用绑定的智能体。'} <code dir="ltr">{command} run {en?'Review this project':'检查这个项目'}</code></li>
+      <li>{en?'When ready, run a task with the configured agent.':'确认接通后，用绑定的智能体执行任务。'} <code dir="ltr">{command} run {en?'Review this project':'检查这个项目'}</code></li>
       {!privateTasks && <li>{en?'Check your recent tasks in the same chat with':'回到原会话查询自己最近的任务，用'} <code dir="ltr">{command} status</code>{en?'. Add a task number for one task. Results are visible to anyone in this chat.':'。加上任务号可单独查询。群内所有人都能看到回复。'}</li>}
     </ol>
     {rule.platform==='telegram' && <p data-bot-topic="telegram">{en
@@ -56,6 +56,10 @@ function Instructions({rule,info}:{rule:ImBinding;info:ImListing}) {
     <p>{route==='local' ? (en?'Approvals stay in Ruddan.':'当前只在 Ruddan 审批。')
       : (en?'Authorized users can approve once or reject in this chat. Requests expire in 24 hours.':'指定成员可在会话中允许本次操作或拒绝。审批入口在 24 小时后失效。')}</p>
   </div>;
+  return collapse ? <details className="m-bots__extra" data-bot-setup="">
+    <summary>{en?'Connection & commands':'接入地址与命令'}</summary>
+    {content}
+  </details> : content;
 }
 
 function Routing({ en, receivers }: { en: boolean; receivers: boolean }) {
@@ -190,7 +194,6 @@ export default function BotSettings() {
         const events=info.recent.filter(item=>item.bindingId===b.id);
         const jobs=info.tasks?.filter(item=>item.bindingId===b.id)??[];
         const seen=!!(events.length || jobs.length);
-        const instructions=<Instructions key={b.revision} rule={b} info={info} />;
         return <article key={b.id} className="m-bots__entry" data-bot-id={b.id} data-bot-enabled={b.enabled}>
           <div className="m-bots__head"><strong>{b.name}</strong>
             <span className="m-bots__state" data-live={b.enabled && b.credentialsReady}>{!b.credentialsReady?(en?'Check credentials':'请核对凭据'):
@@ -228,10 +231,7 @@ export default function BotSettings() {
                 }, en?'This entry expired or changed. Nothing was resent.':'记录已过期或状态已变化，未重发。');
               }
             }}/>
-            {seen?<details className="m-bots__extra" data-bot-setup="">
-              <summary>{en?'Connection & commands':'接入地址与命令'}</summary>
-              {instructions}
-            </details>:instructions}
+            <Instructions key={b.revision} rule={b} info={info} seen={seen}/>
             <div><Button type="button" size="sm" data-bot-remove="" variant="ghost" disabled={busy} onClick={()=>remove(b)}>{en?'Remove bot':'移除机器人'}</Button></div>
           </>}
         </article>;

@@ -37,3 +37,31 @@ test('a read-only device can find local preferences but not host-only settings',
   assert.ok(targets.every(t=>!t.to.match(/providers|defaultWork|defaultModel|setting=git|network|triggers/)));
   assert.deepEqual(findSettings(targets,'Claude'),[]);
 });
+
+test('只有能访问主机通知设置且接入桌面通道时显示系统授权入口', () => {
+  const items: SectionItem[] = [['device','通用']];
+  const links: [string,string,string][] = [['notices','通知设置','/settings/notifications']];
+  const options = { ...access, desktopAlerts: true };
+  const route = '/settings/notifications?focus=desktop';
+  for (const en of [true, false]) {
+    const targets = settingTargets(items, en, links, options);
+    for (const query of ['macOS 系统通知', '通知权限', '桌面通知', 'desktop notifications', 'Mac alerts']) {
+      assert.equal(findSettings(targets, query)[0]?.to, route, query);
+    }
+    assert.ok(!settingTargets(items, en, [], options).some(r => r.to === route));
+    assert.ok(!settingTargets(items, en, links, access).some(r => r.to === route));
+    assert.equal(findSettings(targets, '静音')[0]?.to, '/settings?panel=device&setting=pageAlerts');
+  }
+});
+
+test('公网回调、机器人 Webhook 和通用定时入口分别可检索，远程设备不显示主机入口', () => {
+  for (const en of [true, false]) {
+    const sections: SectionItem[] = [['triggers', en ? 'Scheduled tasks' : '定时任务'], ['bots', en ? 'Chat bots' : '聊天机器人']];
+    const targets = settingTargets(sections, en, [], access);
+    for (const query of ['公网回调', 'Caddy', 'HTTPS', 'bot webhook', '机器人Webhook', 'public callback']) {
+      assert.equal(findSettings(targets, query)[0]?.panel, 'bots', query);
+      assert.deepEqual(findSettings(settingTargets(groups, en, [], {...access, host:false}), query), []);
+    }
+    assert.equal(findSettings(targets, 'Webhook')[0]?.panel, 'triggers');
+  }
+});

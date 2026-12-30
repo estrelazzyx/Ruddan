@@ -4,8 +4,8 @@
 
 1. 在 Telegram 的官方 [BotFather](https://core.telegram.org/bots/features#botfather) 创建机器人。打开 Ruddan 本机的 **设置 → 聊天机器人**，选择 Telegram，绑定项目、环境和允许操作的用户数字 ID。
 2. 填写下表字段，保存后复制该机器人对应的回调路径。只让外部 HTTPS 地址转发 `/api/im/<bindingId>`，不能公开主机管理入口。
-3. 按 [setWebhook](https://core.telegram.org/bots/api#setwebhook) 配置该 HTTPS 地址和同一个 `secret_token`，将 `allowed_updates` 限制为 `["message","callback_query"]`。请在受控环境完成配置，避免把含令牌的 URL 放进浏览器记录、命令历史或日志。Ruddan 不会自动替你注册或替换已有 webhook。
-4. 先由获准的成员打开私聊并发一条 `/ruddan run 给发布流程补一项检查`。若用群聊，保留 Telegram 的[群隐私模式](https://core.telegram.org/bots/features#privacy-mode)，配置机器人用户名后发送 `/ruddan@Ruddan_Test_Bot run 核对版本`，把示例用户名换成实际名称。派活后可在原会话发 `/ruddan status`，在群里用 `/ruddan@Ruddan_Test_Bot status`。
+3. 按 [setWebhook](https://core.telegram.org/bots/api#setwebhook) 配置该 HTTPS 地址（端口 443、80、88 或 8443）和同一个 `secret_token`，将 `allowed_updates` 限制为 `["message","callback_query"]`。请在受控环境完成配置，避免把含令牌的 URL 放进浏览器记录、命令历史或日志。Ruddan 不会自动替你注册或替换已有 webhook。
+4. 先由获准的成员打开私聊并发送 `/ruddan help`。收到帮助回复后再发 `/ruddan run 给发布流程补一项检查`。若用群聊，保留 Telegram 的[群隐私模式](https://core.telegram.org/bots/features#privacy-mode)，配置机器人用户名后发送 `/ruddan@Ruddan_Test_Bot run 核对版本`，把示例用户名换成实际名称。派活后可在原会话发 `/ruddan status`，在群里用 `/ruddan@Ruddan_Test_Bot status`。
 
 | 字段 | 含义 |
 | --- | --- |

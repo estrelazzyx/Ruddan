@@ -35,6 +35,7 @@ function state(row: Row): ImTaskState {
   if (row.turn_count === null || row.turn_count > 1) return 'unknown';
   if (row.state_reason === 'checkpoint-failed') return 'checkpoint';
   if (row.kind === 'approval' || row.kind === 'question') return row.kind;
+  if (row.outcome === 'unknown') return 'unknown';
   if (row.state === 'waiting') return 'waiting';
   if (row.state === 'running' || row.state_reason === 'background:running') return 'running';
   return row.turn_count === 0 ? 'starting' : 'unknown';

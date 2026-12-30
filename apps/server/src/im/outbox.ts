@@ -6,7 +6,7 @@ import { deliveryRoute } from './topic.ts';
 import type { InboxItem } from '../store.ts';
 import { CARD_TTL } from './retention.ts';
 import type { Bindings, Rule } from './bindings.ts';
-import { privateProgress, statusText, taskRef } from './progress.ts';
+import { privateProgress, statusText, taskRef, type JobOutcome } from './progress.ts';
 
 export type Route = { thread: string; chat: string; binding: string; revision: string };
 export type Input = Omit<Route,'thread'> & { id: string; content: string; actor: string; thread: string | null };
@@ -69,7 +69,12 @@ export class BotOutbox {
   constructor(repo: Bindings, request: typeof fetch) {
     this.repo = repo;
     this.request = request;
-    // Host settings may have been persisted just before a shutdown.
+    // 旧版可能留下已结算任务的启动提示。只收回这一条，不影响审批答复和失败结论。
+    repo.db.prepare(`UPDATE im_outputs AS o SET state='stale',content=NULL WHERE ${inactive}
+      AND action='reply' AND thread IS NOT NULL AND EXISTS (
+        SELECT 1 FROM im_jobs j JOIN im_inputs i ON i.id=j.input
+        WHERE j.thread=o.thread AND j.active=0 AND i.state='started' AND o.dedupe='ack:'||j.input
+      )`).run();
     this.settingsChanged();
   }
 
@@ -101,7 +106,7 @@ export class BotOutbox {
         // 重新开启通知或关闭隐私都不能使队列里已经隐去的编号重新出现。
         db.prepare(`UPDATE im_outputs SET expose_ref=0 WHERE ${inactive} AND expose_ref=1`).run();
         db.prepare(`UPDATE im_inputs SET content=json_set(content,'$.privateAtReceipt',json('true'))
-          WHERE state IN ('held','queued') AND action IN ('run','status') AND content IS NOT NULL`).run();
+          WHERE state IN ('held','queued','working') AND action IN ('run','status') AND content IS NOT NULL`).run();
       }
       if (!pref.privacyMode) return;
       // Only notices which have never left the queue may be redacted and dispatched.
@@ -126,8 +131,11 @@ export class BotOutbox {
     this.retire('approval:'+itemId,'question:'+itemId);
   }
 
-  clearCheckpoint(threadId: string) {
-    this.retire('checkpoint:'+threadId);
+  clearProgress(job: { input: string; thread: string }, outcome: JobOutcome | 'pending') {
+    const keys=['ack:'+job.input];
+    if (outcome!=='pending') keys.push('checkpoint:'+job.thread);
+    if (outcome!=='pending' && outcome!=='unknown') keys.push('unconfirmed:'+job.thread);
+    this.retire(...keys);
   }
 
   private retire(...keys: string[]) {

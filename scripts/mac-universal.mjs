@@ -32,6 +32,10 @@ function commonInputs(root) {
   for (const file of ['package-lock.json', ...['Cargo.toml', 'Cargo.lock', 'build.rs', 'tauri.conf.json'].map(f => shell + f)]) {
     add(file, join(root, file));
   }
+  for (const name of ['DesktopNotice', 'Notifier']) {
+    const file = 'apps/desktop-macos/Sources/' + name + '.swift';
+    add(file, join(root, file));
+  }
   for (const dir of ['apps/desktop/ui', ...['src', 'icons', 'permissions', 'capabilities'].map(d => shell + d)]) {
     for (const file of readdirSync(join(root, dir), { recursive: true })) {
       const key = dir + '/' + file;

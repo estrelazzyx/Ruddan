@@ -26,6 +26,7 @@ import { canManageInstances } from './provider-instance.ts';
 import { pathMessages } from './provider-path-messages.ts';
 import { instanceMessages } from './instance-messages.ts';
 import { RepeatSearch, SettingsFinder } from './preferences/SettingsFinder.tsx';
+import { desktopBridge } from '../notifications/desktop.ts';
 import { settingTargets, type MaybeSection } from './preferences/indexing.ts';
 import './settings.css';
 import './preferences/preferences.css';
@@ -105,7 +106,7 @@ function SettingsSections() {
   if (links) related.push(['rules', en ? 'All environments' : '多环境设置', '/settings?env=all']);
   const entries = settingTargets(items, en, related, {
     agent: transport.supports('thread.create') && transport.supports('provider.adapters'),
-    git: isHost(transport) && transport.supports('git.preferences'), host: edit,
+    git: isHost(transport) && transport.supports('git.preferences'), host: edit, desktopAlerts: !!desktopBridge(),
   });
   return (
       <RepeatSearch.Provider value={repeat}><div className="m-page m-settings m-indexed">

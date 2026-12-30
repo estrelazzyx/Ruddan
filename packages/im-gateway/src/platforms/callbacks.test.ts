@@ -136,6 +136,14 @@ test('Discord 签名 PING、服务器子命令与私聊按钮使用不同原生�
   assert.deepEqual(parseCommand(accept(slash).text), { type: 'run', prompt: 'test' });
   assert.equal(accept(slash).userId, '123');
   assert.equal(JSON.parse(slash.reply.body).data.flags, 64);
+  const help = (extra:object={})=>accept(receive({
+    type: 2, member: {user:{id:'123'}},
+    data: { name: 'ruddan', type: 1, options: [{name:'help',type:1,...extra}] },
+  }));
+  assert.deepEqual(parseCommand(help().text),{type:'help'});
+  assert.equal(help({options:[]}).text,'ruddan help');
+  assert.equal(help({options:[{name:'task',value:'run a'}]}).kind,'ignored');
+  assert.equal(help({value:'run a'}).kind,'ignored');
   const cancel = (value:string)=>accept(receive({
     type: 2, member: {user:{id:'123'}},
     data: { name: 'ruddan', type: 1, options: [{name:'cancel',type:1,options:[{name:'ref',value}]}] },

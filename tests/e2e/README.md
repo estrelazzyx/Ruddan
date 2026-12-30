@@ -8,6 +8,7 @@ node tests/e2e/mobile-inbox.mjs
 node tests/e2e/mobile-recovery.mjs
 node tests/e2e/cross-environment-inbox.mjs --extended
 node tests/e2e/cross-environment-notices.mjs --extended
+node tests/e2e/desktop-notifications.mjs
 node tests/e2e/mobile-inbox-navigation.mjs
 node tests/e2e/mobile-more-navigation.mjs
 node tests/e2e/mobile-system-back.mjs
@@ -109,6 +110,8 @@ node tests/e2e/device-access.mjs
 
 ## 通知、隐私与持久队列
 
+`desktop-notifications.mjs` 使用临时本机服务，在 1280 像素中文和 380 像素英文窗口里测试设置搜索、授权与拒绝、回到系统设置后刷新状态、隐私模式、主机和设备静音提示。授权请求和提醒只交给测试专用的记录器。真实 WebKit 中的来源验证、通知点击及远程窗口隔离另见 [桌面版测试](../../apps/desktop/README.md)。
+
 `cross-environment-notices.mjs` 使用两个本地服务和一个全新手机浏览器配置。横幅仅交给页面内的通知替身，不申请系统权限。检查 A、B 同时审批时各自可达，合并提醒点击后能找回 B 断线期间的五条就绪记录，混入的提问保持未读。还会检查切换筛选后再次打开同一待办、刷新恢复、失效游标和撤销配对。
 
 加 `--extended` 还会在两份新配置中断开提供页面的主机，首次打开通知中心。无离线缓存时检查可回复设备能读取并标记另一台主机上的记录。启用静态缓存时检查只读设备可以查看记录和对应卡片，不能标为已读。两组都会首次打开「全部环境」并核对另一台主机的规则，确认只读权限不会出现提交入口。最后在仍在线的主机生成一个审查项，核对首次进入变更页能看到新写入的 Git 差异，并返回原收件箱。
@@ -149,6 +152,7 @@ node tests/e2e/mobile-inbox.mjs --dist ../work/mobile-web
 node tests/e2e/mobile-recovery.mjs --dist ../work/mobile-web --long --stress
 node tests/e2e/cross-environment-inbox.mjs --dist ../work/mobile-web --extended
 node tests/e2e/cross-environment-notices.mjs --dist ../work/mobile-web --extended
+node tests/e2e/desktop-notifications.mjs --dist ../work/mobile-web
 node tests/e2e/mobile-inbox-navigation.mjs --dist ../work/mobile-web
 node tests/e2e/mobile-more-navigation.mjs --dist ../work/mobile-web
 node tests/e2e/settings-entry-navigation.mjs --dist ../work/mobile-web

@@ -290,6 +290,8 @@ pub(super) fn show(app: &AppHandle) -> tauri::Result<()> {
 }
 
 pub fn desktop_builder() -> tauri::Builder<Wry> {
+    #[cfg(target_os = "macos")]
+    super::alerts::prepare();
     tauri::Builder::default()
         .manage(Connections::default())
         .manage(links::Previews::default())

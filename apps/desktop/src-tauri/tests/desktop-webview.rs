@@ -88,7 +88,15 @@ fn main() {
                         }
                         eprintln!("Loaded {}", payload.url().path());
                         let script = include_str!("export.js")
-                            .replace("__IS_LOCAL__", if local { "true" } else { "false" });
+                            .replace("__IS_LOCAL__", if local { "true" } else { "false" })
+                            .replace(
+                                "/*MACOS_ALERTS*/",
+                                if cfg!(target_os = "macos") {
+                                    include_str!("alerts/check.js")
+                                } else {
+                                    ""
+                                },
+                            );
                         if let Err(error) = page.eval(&script) {
                             eprintln!("WebView evaluation failed {error}");
                             page.app_handle().exit(1);

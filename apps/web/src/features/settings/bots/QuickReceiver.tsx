@@ -4,7 +4,7 @@ import { useTransport } from '../../../app/transport.tsx';
 import { useLocale } from '../../../lib/i18n/index.ts';
 import type { ImBinding, ImMethods, ReceiverCheck } from '../../../lib/transport.ts';
 import { newClientId } from '../../threads/shared/format.ts';
-import { receiverCode, receiverProxy, receiverToken } from './receiver-code.ts';
+import { receiverCode, receiverProxy, receiverToken, webhookPort } from './receiver-code.ts';
 import { relayOrigin } from './route.ts';
 
 type Setup=ImMethods['im.setupReceiver'];
@@ -174,6 +174,9 @@ export function QuickReceiver({bot,busy,run,open,setOpen}:Props) {
         onChange={e=>{setAddress(e.target.value.trim());changeTarget();}}/>
     </label>
     {!!address && !origin && <small role="alert">{en?'Enter only the HTTPS origin. Omit the callback path.':'仅填写 HTTPS 源地址，去掉回调路径、账号和查询参数。'}</small>}
+    {origin?.startsWith('https://') && !webhookPort(bot,origin) && <small className="m-form__warning" data-receiver-port="">
+      {en?'For Telegram use HTTPS on port 443, 80, 88 or 8443. A connection check alone does not test Telegram delivery.':
+        'Telegram 的 HTTPS 回调只支持 443、80、88 和 8443 端口。收件机连接检查不能验证 Telegram 送达。'}</small>}
     <ProxyInfo bot={bot} origin={origin} en={en} key={origin}/>
     {origin?.startsWith('http://127.0.0.1') && <small className="m-form__warning" data-receiver-local="">
       {en?'Local testing only. This address cannot receive public callbacks.':'此地址仅供本机测试，聊天平台无法从公网访问。'}</small>}

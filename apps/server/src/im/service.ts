@@ -2,14 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { RpcError, type EventEnvelope, type ImActivityState, type ThreadEventPayload } from '@marina/contracts';
 import type { CallbackRequest, Command, PlatformReply } from '@marina/im-gateway';
 import { platformGateway } from './gateway.ts';
-import { channelKey } from './topic.ts';
+import { channelKey, deliveryRoute } from './topic.ts';
 import { pendingCheckpoint } from '../orchestrator/turn-checkpoint.ts';
 import { agentSpec } from '../managed.ts';
 import type { Orchestrator } from '../orchestrator/index.ts';
 import { ReceiverClient } from './relay/client.ts';
 import { saveWithReceiverCheck, setupReceiver } from './relay/setup.ts';
 import { OfflineReview } from './relay/review.ts';
-import { MAX_WAITING, commandOf, eventKeys, validRun, type Delivery } from './relay/protocol.ts';
+import { DAY, MAX_WAITING, commandOf, eventKeys, validRun, type Delivery } from './relay/protocol.ts';
 import { Bindings, revision, type Rule } from './bindings.ts';
 import { newTaskRef, type JobOutcome } from './progress.ts';
 import { BotOutbox, privateMode, pendingItem, type Input, type Route } from './outbox.ts';
@@ -65,21 +65,35 @@ export class ChatBots {
   recover() {
     const db = this.repo.db;
     this.repo.prune();
-    // 已开始处理但没有回执的操作不能自动重放。用户可以核对对话后单独重试通知。
+    // 可能已经影响会话或审批的操作不自动重放。用户可以核对对话后单独重试通知。
     this.core.store.db.transaction(()=>{
       const update=db.prepare("UPDATE im_inputs SET state=?,content=NULL,thread=coalesce(thread,?) WHERE id=? AND state='working'");
-      for (const item of db.prepare("SELECT id,action FROM im_inputs WHERE state='working'").all()) {
+      // 对话、im_jobs、创建回执和准备阶段在同一事务提交。仅在首条指令尚未提交时继续。
+      const resume=db.prepare(`UPDATE im_inputs SET state='queued' WHERE id=? AND at>? AND CASE WHEN json_valid(content) THEN (
+        (thread IS NULL AND ? IS NULL AND json_extract(content,'$.beforeCreate')=1
+          AND NOT EXISTS (SELECT 1 FROM im_jobs WHERE input=im_inputs.id))
+        OR (thread=? AND json_extract(content,'$.beforeSend') IS NOT NULL)
+      ) END`);
+      for (const item of db.prepare("SELECT id,action,binding,revision,chat,actor FROM im_inputs WHERE state='working'").all()) {
         const run=item.action==='run';
         const receipt=(run||item.action==='approval') && this.core.store.getReceipt(
           (run?'rd-im-send-':'rd-im-answer-')+item.id);
         const created=run ? this.core.store.getReceipt('rd-im-create-'+item.id) : null;
+        const original=created?.ok ? created.threadId??null : null;
+        if (run && !receipt && (!created || original)) {
+          const rule=this.repo.live(String(item.binding),String(item.revision));
+          if (rule?.senderIds.includes(String(item.actor)) && deliveryRoute(String(item.chat),rule.chatIds)
+            && resume.run(String(item.id),this.core.now()-DAY,original,original).changes) continue;
+        }
         update.run(receipt && receipt.ok ? (run?'started':'replied') : 'uncertain',
-          created?.ok ? created.threadId??null : null, String(item.id));
+          original, String(item.id));
       }
     });
     db.prepare("UPDATE im_outputs SET state='uncertain' WHERE state='working'").run();
     for (const row of db.prepare('SELECT * FROM im_jobs WHERE active=1').all()) {
       const id = String(row.thread);
+      // 等原派活在队列里重新核实，不能把停机前的空对话提前结为失败。
+      if (db.prepare("SELECT 1 FROM im_inputs WHERE id=? AND thread=? AND state='queued'").get(String(row.input),id)) continue;
       this.observing.add(id);
       this.sync(id);
       const job = this.active(id);
@@ -220,7 +234,8 @@ export class ChatBots {
         params.push(...busy);
       }
       if (!slots.length) return;
-      const input=this.repo.db.prepare(`UPDATE im_inputs SET state='working' WHERE rowid=(
+      const input=this.repo.db.prepare(`UPDATE im_inputs SET state='working',
+        content=CASE WHEN action='run' AND thread IS NULL THEN json_set(content,'$.beforeCreate',1) ELSE content END WHERE rowid=(
         SELECT rowid FROM im_inputs WHERE state='queued' AND (${slots.join(' OR ')}) ORDER BY rowid LIMIT 1)
         RETURNING *`).get(...params) as unknown as (Input & {action:string})|undefined;
       if (!input) return;
@@ -246,9 +261,16 @@ export class ChatBots {
       else if (cmd.type==='approval') result = await this.approve(input,b,cmd);
       else result = 'replied';
     } catch { result='uncertain'; }
+    // 关机打断解析时保留原队列项，由启动核对决定是否可以继续。
+    if (this.closed && cmd.type==='run' && result==='uncertain') return;
     if (!this.repo.live(input.binding,input.revision)) return;
     this.core.store.db.transaction(()=>{
       this.endInput(input,result==='busy'?'failed':result);
+      if (cmd.type==='run' && input.thread && result!=='started' && !this.core.store.getReceipt('rd-im-send-'+input.id)) {
+        this.repo.db.prepare('UPDATE im_jobs SET active=0,outcome=? WHERE thread=? AND input=? AND active=1')
+          .run(result==='failed'?'failed':'unknown',input.thread,input.id);
+        this.observing.delete(input.thread);
+      }
       if (cmd.type==='status') {
         this.outbox.enqueue(b,input,'check:'+input.id,'status',cmd.privateAtReceipt ? '-' : cmd.taskRef??'*');
       } else if (result!=='started') this.outbox.enqueue(b,input,'ack:'+input.id,'reply',say(b,cmd.type==='help'?'help':result));
@@ -260,29 +282,63 @@ export class ChatBots {
       .run(state,input.thread,input.id);
   }
 
+  // 在首次发送前核对创建事务的游标。只要有后续操作、启动迹象、账号或目录变化就不再接管。
+  private untouched(input:Input, b:Rule, id:string) {
+    const {core,repo}=this;
+    const created=core.store.getReceipt('rd-im-create-'+input.id);
+    const thread=core.store.getThread(id);
+    if (!created?.ok || created.threadId!==id || !thread || thread.isArchived || thread.status!=='idle' || thread.mode!=='supervised' ||
+        thread.projectId!==b.projectId || thread.cwd!==b.projectId || thread.driverId!==b.driverId ||
+        thread.provider.instanceId!==(b.providerInstanceId??null) || thread.model!==(b.model??null) ||
+        thread.effort!==b.effort || core.hasSession(id) || core.store.getReceipt('rd-im-send-'+input.id)) return false;
+    return !!repo.db.prepare(`SELECT 1 FROM im_inputs i JOIN im_jobs j ON i.id=j.input AND i.thread=j.thread
+      JOIN managed_agents m ON m.thread=i.thread JOIN threads t ON t.id=i.thread
+      WHERE i.id=? AND i.binding=? AND i.revision=? AND i.state='working' AND i.thread=? AND i.at>?
+      AND j.binding=i.binding AND j.revision=i.revision AND j.chat=i.chat AND j.actor=i.actor AND j.active=1
+      AND j.cursor=? AND json_extract(i.content,'$.beforeSend')=j.cursor AND t.turn_count=0
+      AND m.source='im' AND m.owner=i.binding`).get(input.id,b.id,b.revision,id,core.now()-DAY,thread.lastSeq);
+  }
+
   private async run(input: Input,b: Rule,prompt: string,hidden: boolean): Promise<Result> {
     const {core,repo}=this;
     if (!b.senderIds.includes(input.actor) || !core.modules.projects.byRoot(b.projectId) ||
         core.modules.projects.realPath(b.projectId)!==b.projectId) return 'failed';
+    if (input.thread) {
+      if (!validRun(prompt) || !this.untouched(input,b,input.thread)) return 'uncertain';
+      agentSpec(core,b);
+      if (hidden || privateMode(repo,b) || !core.settings().notifications.enabled) {
+        repo.db.prepare('UPDATE im_jobs SET task_ref=NULL WHERE thread=?').run(input.thread);
+      }
+      return this.send(input,b,input.thread,prompt);
+    }
     if (Number(repo.db.prepare('SELECT count(*) AS n FROM im_jobs WHERE binding=? AND active=1').get(b.id)?.n)>=12) return 'busy';
     const ref = hidden || privateMode(repo,b) || !core.settings().notifications.enabled ? null : newTaskRef(repo);
     const created = await core.execute({
       type:'thread.create',commandId:'rd-im-create-'+input.id, projectRoot:b.projectId,worktree:'root',
       title:'['+b.name+'] '+prompt.replace(/\s+/g,' ').slice(0,80)+(ref ? ' · '+ref : ''), ...agentSpec(core,b),
-    },{bindNewThread:(thread,sink)=>{
+    },{createSignal:this.checking.signal,bindNewThread:(thread,sink)=>{
       if (this.closed || !repo.live(b.id,b.revision) || core.store.getThread(thread)?.projectId!==b.projectId) {
         throw new RpcError('conflict','机器人或项目已变化。');
       }
       repo.db.prepare("INSERT INTO managed_agents VALUES(?,'im',?)").run(thread,b.id);
       const event=sink.add(thread,{type:'notice',message:'[Ruddan] '+b.name+' · '+b.platform+' · 外部任务，使用监督模式',
         source:{external:true,origin:'im',triggerId:'im:'+b.platform+':'+input.id}});
+      // 解析期间可能短暂开启过隐私。使用持久化的选择，不沿用解析前的副本。
+      const pending=repo.db.prepare(`UPDATE im_inputs SET thread=?,content=json_set(json_remove(content,'$.beforeCreate'),'$.beforeSend',?)
+        WHERE id=? AND state='working' AND thread IS NULL RETURNING json_extract(content,'$.privateAtReceipt') AS hidden`)
+        .get(thread,event.seq,input.id);
+      if (!pending) throw new RpcError('conflict','该任务已处理或被撤回。');
       repo.db.prepare(`INSERT INTO im_jobs(thread,binding,revision,chat,actor,input,active,cursor,task_ref)
         VALUES(?,?,?,?,?,?,1,?,?)`).run(thread,b.id,b.revision,input.chat,input.actor,input.id,event.seq,
-          privateMode(repo,b) || !core.settings().notifications.enabled ? null : ref);
-      repo.db.prepare('UPDATE im_inputs SET thread=? WHERE id=?').run(thread,input.id);
+          pending.hidden || privateMode(repo,b) || !core.settings().notifications.enabled ? null : ref);
     }});
     if (!created.ok || !created.threadId) return 'failed';
-    const thread = input.thread = created.threadId;
+    input.thread=created.threadId;
+    return this.send(input,b,created.threadId,prompt);
+  }
+
+  private async send(input:Input,b:Rule,thread:string,prompt:string):Promise<Result> {
+    const {core,repo}=this;
     const job = this.active(thread);
     if (this.closed || !job || !repo.live(b.id,b.revision)) return 'uncertain';
     this.observing.add(thread);
@@ -292,7 +348,6 @@ export class ChatBots {
       this.observing.delete(thread);
       return 'failed';
     }
-    if (this.active(thread)) this.outbox.enqueue(b,input,'ack:'+input.id,'reply',say(b,'started'));
     return 'started';
   }
 
@@ -323,7 +378,7 @@ export class ChatBots {
     if (!this.observing.has(threadId) || this.closed) return;
     if (payload.type==='inbox.resolved') this.outbox.resolved(payload.itemId);
     if (this.dirty.has(threadId)) return;
-    if (!['thread.state','permission.request','question','rate.limited','session.exited','thread.archived','turn.end'].includes(payload.type)) return;
+    if (!['message.delivery','thread.state','permission.request','question','rate.limited','session.exited','thread.archived','turn.end'].includes(payload.type)) return;
     this.dirty.add(threadId);
     queueMicrotask(()=>{
       this.dirty.delete(threadId);
@@ -339,7 +394,7 @@ export class ChatBots {
     const b=this.repo.live(job.binding,job.revision);
     if (!b) return;
     const events=this.repo.db.prepare(`SELECT seq,payload FROM events WHERE stream_id=? AND seq>? AND
-      json_extract(payload,'$.type') IN ('thread.state','permission.request','question','rate.limited','session.exited','thread.archived','turn.end','turn.started')
+      json_extract(payload,'$.type') IN ('message.delivery','thread.state','permission.request','question','rate.limited','session.exited','thread.archived','turn.end','turn.started')
       ORDER BY seq`).all(thread,job.cursor);
     if (!events.length) return;
     this.repo.changed();
@@ -349,6 +404,16 @@ export class ChatBots {
         job.cursor=Number(e.seq);
         // 只跟踪由该次入站产生的第一轮。机主随后的私人对话不会转发给平台。
         if (p.type==='turn.started' && p.turnId!=='1') { this.finish(job,'unknown'); break; }
+        // 本机调度受理不等于提供方收件。保留名额与首轮监听，迟到的明确结果仍可结算。
+        if (p.type==='message.delivery' && p.messageId==='rd-im-send-'+job.input) {
+          if (p.state==='sent') this.outbox.enqueue(b,job,'ack:'+job.input,'reply',say(b,'started'));
+          if (p.state==='unconfirmed') {
+            this.repo.db.prepare("UPDATE im_jobs SET outcome='unknown' WHERE thread=? AND active=1").run(thread);
+            this.repo.db.prepare("UPDATE im_inputs SET state='uncertain',content=NULL WHERE id=? AND state IN ('working','started')").run(job.input);
+            this.outbox.clearProgress(job,'pending');
+            this.outbox.enqueue(b,job,'unconfirmed:'+thread,'failed',say(b,'unknown'));
+          }
+        }
         if (p.type==='permission.request' || p.type==='question') {
           const item=this.core.store.listOpenInboxItems(thread).find(item=>item.requestId===p.requestId);
           if (!item) continue;
@@ -380,8 +445,12 @@ export class ChatBots {
     const b=this.repo.live(job.binding,job.revision);
     const action = outcome==='ready' ? 'ready' : 'failed';
     this.repo.db.prepare('UPDATE im_jobs SET active=0,outcome=? WHERE thread=?').run(outcome,job.thread);
+    if (outcome==='ready') {
+      this.repo.db.prepare("UPDATE im_inputs SET state='started' WHERE id=? AND state='uncertain'").run(job.input);
+    }
     this.observing.delete(job.thread);
-    this.outbox.clearCheckpoint(job.thread);
-    if (b) this.outbox.enqueue(b,job,'end:'+job.thread,action,say(b,outcome==='failed'?'issue':outcome));
+    this.outbox.clearProgress(job,outcome);
+    const key=outcome==='unknown' ? 'unconfirmed:' : 'end:';
+    if (b) this.outbox.enqueue(b,job,key+job.thread,action,say(b,outcome==='failed'?'issue':outcome));
   }
 }

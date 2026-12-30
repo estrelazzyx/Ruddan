@@ -107,6 +107,27 @@ it('FR-NTF-02 桌面桥只识别支持显式授权的版本，查询不会触发
   await assert.rejects(desktopPermission({ async postMessage() { return 'unexpected'; } }), /通知权限/);
 });
 
+it('FR-NTF-02 Tauri 的 macOS 通知通道单独接收提醒，不接管导出或旧版 WebKit 的其他操作', async () => {
+  const calls: Record<string, unknown>[] = [];
+  const alerts = { async postMessage(input: Record<string, unknown>) {
+    calls.push(input);
+    return input.type === 'notify' ? true : 'granted';
+  } };
+  const exportOnly = { async postMessage() { throw new Error('wrong handler'); } };
+  const webkit = { messageHandlers: { marina: exportOnly, ruddanNotificationsV1: alerts } };
+  const port = desktopBridge({ webkit });
+  assert.ok(port);
+  assert.equal(port, alerts);
+  assert.equal(await desktopPermission(port), 'granted');
+  await showDesktop(port, { count: 1, title: '需要回答', body: '点开查看', tag: 'marina:question', path: '/inbox', silent: true });
+  assert.deepEqual(calls, [
+    { type: 'notification.status' },
+    { type: 'notify', title: '需要回答', body: '点开查看', tag: 'marina:question', path: '/inbox', silent: true },
+  ]);
+  assert.equal(desktopBridge({ webkit: { messageHandlers: {} } }), null);
+  assert.equal(desktopBridge({ __marinaDesktop: true, webkit: { messageHandlers: { marina: exportOnly } } }), null);
+});
+
 it('FR-NTF-08/09 同一来源的私密分组记录相对位置，跨分钟清空，正文和来源标识不交给系统', async () => {
   const shown: LocalNotice[] = [];
   const key = 'f'.repeat(32);

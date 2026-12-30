@@ -113,21 +113,33 @@ export class BotReceiver {
     this.recent.delete(id);
   }
 
-  private otherRoutes(route:ReceiverRoute,actor:string,chat:string) {
+  private alternatives(route:ReceiverRoute,to:Recipient) {
+    const now=this.now();
     return (route.alternatives??[]).flatMap(option=>{
-      if (!this.available(option.id)) return [];
+      const last=this.recent.get(option.id);
+      if (!this.available(option.id) && (last===undefined || now-last>=20_000)) return [];
       const target=this.journal.owner(option.id)?.policy;
-      // 只显示运营者明确指定、当前连通且在相同成员与会话范围下也允许派活的备选机器人。
       const alternative=this.routes.get(option.id);
       if (!target || target.private || !alternative || !sharesMemberScope(route.credentials,alternative.credentials) ||
-          !target.senderIds.includes(actor) || !target.chatIds.includes(chat)) return [];
-      return [option.label];
+          !target.senderIds.includes(to.userId) || !target.chatIds.includes(to.chatId)) return [];
+      return [{...option,revision:target.revision,privacy:this.privacyMarks.get(option.id)}];
     });
+  }
+
+  /** 握手与首个取件之间有短暂间隔。只等提示，不推迟平台回执、不转发正文、不改变已排队的归属。 */
+  private async settlePoll(ids:string[]) {
+    const end=Date.now()+200;
+    for (let i=0;i<8 && !this.closed && Date.now()<end;i++) {
+      if (!ids.some(id=>!this.available(id) && this.recent.has(id))) return;
+      await delay(25);
+    }
   }
 
   private notify(route:ReceiverRoute,to:Recipient,initial:Policy,key:string,reason:Feedback) {
     const {id}=route;
     const mark=this.privacyMarks.get(id);
+    const choices=reason==='waiting' && !initial.private ? this.alternatives(route,to) : [];
+    const connecting=choices.filter(o=>!this.available(o.id)).map(o=>o.id);
     return this.replies.send(route,to,key,()=>{
       if (reason==='unknown' && !this.notices.has(id+key)) return null;
       const now=this.now();
@@ -143,10 +155,13 @@ export class BotReceiver {
         if (state==='offered') return feedback('syncing',policy,0,key,[]);
         if (state!=='waiting') return null;
       }
-      const other=reason==='waiting' && !policy.private ? this.otherRoutes(route,to.userId,to.chatId) : [];
+      // 握手本身不算在线。发送前重新核对真实取件、授权以及等待期间是否有隐私或绑定变更。
+      const other=policy.private || !choices.length ? [] : this.alternatives(route,to)
+        .filter(o=>this.available(o.id) && choices.some(c=>c.id===o.id && c.revision===o.revision && c.privacy===o.privacy))
+        .map(o=>o.label);
       const count=reason==='status' && !policy.private ? this.journal.pending(id,now,to).count : 0;
       return feedback(reason,policy,count,key,other);
-    });
+    },connecting.length ? this.settlePoll(connecting) : undefined);
   }
 
   async receive(id:string,request:CallbackRequest):Promise<PlatformReply> {

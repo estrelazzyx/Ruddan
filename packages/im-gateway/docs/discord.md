@@ -5,8 +5,8 @@
 1. 创建 Discord 应用与 Bot，将其安装到试用服务器，启用 `applications.commands` 和 `bot`，只在需要的频道允许机器人查看频道和发送消息。
 2. 在 Ruddan 本机 **设置 → 聊天机器人** 选择 Discord，绑定项目、环境与成员白名单，填写下表三项。仅将该机器人的 `/api/im/<bindingId>` 公开为 HTTPS 回调地址。
 3. 将地址填入应用的 Interactions Endpoint URL，完成 [PING 验证](https://docs.discord.com/developers/interactions/overview)。本接入使用 HTTP Interactions，普通频道文字和 Gateway 事件不会触发任务。
-4. 按[应用命令文档](https://docs.discord.com/developers/interactions/application-commands)注册聊天输入命令 `ruddan`。设置 `run`、`approve`、`reject`、`status` 四个子命令。前三项各带一个必填字符串参数，依次接收任务描述或审批标识。`status` 可带一个可选的字符串参数 `ref`，指定回执中的任务号，留空则列出最近的任务。也可以用一个字符串选项传入 `run 核对测试`。注册命令由应用管理员完成。
-5. 在已授权的频道选择 `/ruddan run` 并输入描述。出现审批时，点击消息下的按钮或使用对应子命令。查询进度时选择 `/ruddan status`。群内的进度回复对频道内成员可见。
+4. 按[应用命令文档](https://docs.discord.com/developers/interactions/application-commands)注册聊天输入命令 `ruddan`。设置 `run`、`approve`、`reject`、`status`、`help` 五个子命令。前三项各带一个必填字符串参数，依次接收任务描述或审批标识。`status` 可带一个可选的字符串参数 `ref`，指定回执中的任务号，留空则列出最近的任务。也可以用一个字符串选项传入 `run 核对测试`。注册命令由应用管理员完成。
+5. 注册不带参数的 `help` 子命令，在已授权的频道选择 `/ruddan help`。先核对是否在原频道收到机器人帮助，交互的私密提示只表示请求已到。再选择 `/ruddan run` 并输入描述。出现审批时，点击消息下的按钮或使用对应子命令。查询进度时选择 `/ruddan status`。群内的进度回复对频道内成员可见。
 
 使用[自托管收件机](receiver.md)时可另注册 `cancel` 子命令，带一个必填的字符串选项 `ref`。在原频道使用 `/ruddan cancel` 并填入排队回执中的 `Q-` 编号。只有发起人可以在同步前撤回。已交给执行主机的任务请在本机核对。
 

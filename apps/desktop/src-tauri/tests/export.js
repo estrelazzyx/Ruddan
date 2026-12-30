@@ -12,6 +12,7 @@
     }
     throw new Error('Element missing');
   };
+  /*MACOS_ALERTS*/
   document.title = 'marina-progress:settings';
   (await wait('[data-dest=privacy]')).click();
   await wait('#panel-privacy:not([hidden])');

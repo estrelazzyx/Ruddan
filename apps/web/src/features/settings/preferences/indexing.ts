@@ -75,7 +75,7 @@ const aliases: Record<string, string> = {
   device: '设置 通用 general 设备偏好 外观与设备', chat: '对话 对话与模型 chat models',
   sidebar: '项目与侧栏 project sidebar', providers: 'agent provider executable program CLI 供应商 厂商 检测 安装 路径 程序位置 智能体程序 智能提供方 提供商 模型',
   instances: '账号 账户 实例 登录 供应商 profile provider login 切换账号 API',
-  bots: '机器人 飞书 Telegram 企业微信 钉钉 Slack Discord IM 卡片审批 钉钉卡片 企微卡片 审批卡片 离线收件 离线任务 收件机 自托管 offline receiver approval cards',
+  bots: '机器人 飞书 Telegram 企业微信 钉钉 Slack Discord IM 卡片审批 钉钉卡片 企微卡片 审批卡片 离线收件 离线任务 收件机 自托管 公网回调 回调地址 接入平台 机器人Webhook Caddy HTTPS public callback bot webhook offline receiver approval cards',
   triggers: '自动化 定时与 Webhook 工作流 日程 计划任务 自动任务 workflow schedule cron',
   environment: '线程与工作树 新线程默认运行模式 session threads', devices: '已配对设备 连接设备 手机 共享',
   privacy: '隐私 遥测 导出 使用统计 privacy telemetry', hosts: '多台主机 管理环境 host environments',
@@ -88,7 +88,7 @@ export interface SearchTarget { panel: string; label: string; name: string; to: 
 const normalize = (s: string) => s.toLowerCase().normalize('NFKC').replace(/[\s·._&/-]+/g, '');
 
 export function settingTargets(items: MaybeSection[], en: boolean, links: [string, string, string][],
-  options: { agent: boolean; git: boolean; host: boolean }) {
+  options: { agent: boolean; git: boolean; host: boolean; desktopAlerts?: boolean }) {
   const result: SearchTarget[] = [];
   const canPickProvider = items.some(item => item && item[0] === 'providers');
   for (const item of items) {
@@ -105,7 +105,13 @@ export function settingTargets(items: MaybeSection[], en: boolean, links: [strin
           key === 'defaultModel' && !canPickProvider ? 'Opus Sonnet Claude Codex OpenAI Anthropic GPT' : ''].join(' ') });
     }
   }
-  for (const [panel, label, to] of links) result.push({ panel, label, name: label, to, keywords: aliases[panel] ?? '' });
+  for (const [panel, label, to] of links) {
+    result.push({ panel, label, name: label, to, keywords: aliases[panel] ?? '' });
+    if (panel === 'notices' && options.desktopAlerts) {
+      result.push({ panel, label: en ? 'macOS notifications' : 'macOS 系统通知', name: label, to: to + '?focus=desktop',
+        keywords: 'macOS 系统通知 Mac通知 通知权限 允许系统通知 桌面通知 桌面提醒 通知授权 Mac alerts macOS notifications desktop notifications system alerts notification permission' });
+    }
+  }
   return result;
 }
 

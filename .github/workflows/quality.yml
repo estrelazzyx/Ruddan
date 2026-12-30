@@ -57,6 +57,7 @@ jobs:
           node tests/e2e/mobile-recovery.mjs
           node tests/e2e/cross-environment-inbox.mjs --extended
           node tests/e2e/cross-environment-notices.mjs --extended
+          node tests/e2e/desktop-notifications.mjs
           node tests/e2e/mobile-inbox-navigation.mjs
           node tests/e2e/mobile-more-navigation.mjs
           node tests/e2e/mobile-system-back.mjs

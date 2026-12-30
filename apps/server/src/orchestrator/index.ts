@@ -176,6 +176,8 @@ export class Orchestrator implements Core {
 
   async execute(input: unknown, context: {
     bindNewThread?: (threadId: string, sink: Sink) => void;
+    /** 主机自动任务专用。先把建对话和首条输入一起提交，再通知订阅者、启动智能体。 */
+    firstMessage?: { commandId: string; text: string };
     createSignal?: AbortSignal;
     /** 仅限本机竞速调度。RPC 不接受自定义工作树起点。 */
     raceBase?: { ref: string; commit: string };
@@ -288,6 +290,16 @@ export class Orchestrator implements Core {
           if (result.threadId && command.type === 'thread.create') {
             if (context.sharedTree) registerMember(this, result.threadId, context.sharedTree);
             context.bindNewThread?.(result.threadId, sink);
+            if (context.firstMessage) {
+              const { commandId, text } = context.firstMessage;
+              const first = validateCommand({ type: 'thread.send', threadId: result.threadId, commandId, text });
+              if (!first.ok || first.command.type !== 'thread.send') throw new Error('首条任务消息无效');
+              const issue = sideConstraint(this, first.command) ?? this.delegation?.check(first.command)?.message;
+              if (issue) throw new Error(issue);
+              const sent = applyCommand(this, tx, first.command, null, null, sink);
+              if (!sent.ok) throw new Error(sent.error.message);
+              tx.putReceipt(commandId, sent);
+            }
           }
           tx.putReceipt(command.commandId, result);
         }

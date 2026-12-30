@@ -2,6 +2,9 @@ import type { EventEnvelope, ThreadEventPayload, TriggerRunState } from '@marina
 import { pendingCheckpoint } from '../orchestrator/turn-checkpoint.ts';
 import type { TriggerRepository } from './repository.ts';
 
+/** 每次运行及其每个后续步骤各有一个可持久核对的首条消息编号。 */
+export const triggerSendId = (id: string) => 'rd-trigger-send-' + id;
+
 /** 只追踪触发器提交的第一轮。人后来在同一对话里发的消息不会改写任务的结果。 */
 export class TriggerProgress {
   private readonly repo: TriggerRepository;
@@ -26,7 +29,7 @@ export class TriggerProgress {
 
   private observe({ threadId, payload }: EventEnvelope) {
     if (!this.active.has(threadId) || this.dirty.has(threadId) || !['thread.state', 'permission.request', 'question',
-      'inbox.resolved', 'turn.end', 'thread.archived', 'session.exited', 'turn.started'].includes(payload.type)) return;
+      'inbox.resolved', 'turn.end', 'thread.archived', 'session.exited', 'turn.started', 'message.delivery'].includes(payload.type)) return;
     this.dirty.add(threadId);
     queueMicrotask(() => {
       this.dirty.delete(threadId);
@@ -36,19 +39,26 @@ export class TriggerProgress {
     });
   }
 
-  sync(thread: string) {
+  sync(thread: string, recovering = false) {
     const { db, core } = this.repo;
-    const row = db.prepare(`SELECT cursor,state FROM trigger_runs WHERE threadId=? AND state IN ('running','waiting')`).get(thread);
+    const row = db.prepare(`SELECT id,cursor,state FROM trigger_runs WHERE threadId=? AND state IN ('running','waiting')`).get(thread);
     if (!row) return this.forget(thread);
+    // 老版本只推进线程状态的游标，可能越过未确认的投递。恢复时按先后顺序重新读取首轮事实。
+    const after = recovering ? 0 : Number(row.cursor);
+    const firstMessage = triggerSendId(String(row.id));
     const events = db.prepare(`SELECT seq,payload FROM events WHERE stream_id=? AND seq>? AND
       json_extract(payload,'$.type') IN ('thread.state','permission.request','question','inbox.resolved',
-      'turn.end','thread.archived','session.exited','turn.started') ORDER BY seq`).all(thread, Number(row.cursor));
+      'turn.end','thread.archived','session.exited','turn.started','message.delivery') ORDER BY seq`).all(thread, after);
     if (!events.length) return;
     let state = row.state as TriggerRunState;
     let cursor = Number(row.cursor);
     for (const event of events) {
       const payload = JSON.parse(String(event.payload)) as ThreadEventPayload;
-      cursor = Number(event.seq);
+      cursor = Math.max(cursor, Number(event.seq));
+      if (payload.type === 'message.delivery' && payload.messageId === firstMessage && payload.state !== 'sent') {
+        state = payload.state === 'failed' ? 'failed' : 'unconfirmed';
+        break;
+      }
       if (payload.type === 'turn.end' && payload.reason !== 'completed') {
         state = payload.reason === 'error' ? 'failed' : payload.reason;
         break;

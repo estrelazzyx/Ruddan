@@ -9,6 +9,8 @@
 //! 2. **只信任一个来源。** 窗口只显示启动时那一个来源（本机是回环地址）的页面；别的来源不留在应用里，自定义协议一律拒绝。
 //! 3. **`--url <地址>` 是仅远程模式**（FR-RMT-14）：显示一个已经在运行的服务端，不在本机启动任何东西。
 
+#[cfg(target_os = "macos")]
+mod alerts;
 mod connection;
 mod downloads;
 mod links;
@@ -260,6 +262,8 @@ fn named_window<'a>(
 ) -> tauri::Result<tauri::WebviewWindow> {
     let origin = startup.url.origin().ascii_serialization();
     let session = connection::Session::from_startup(&startup);
+    #[cfg(target_os = "macos")]
+    let alerts_port = alerts::local_port(&startup);
     let allowed = origin.clone();
     let downloads = if startup.local {
         download_dir.filter(|dir| dir.is_absolute() && dir.is_dir())
@@ -323,6 +327,10 @@ fn named_window<'a>(
     #[cfg(target_os = "linux")]
     if let Some(exports) = exports {
         exports.attach(&window)?;
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(port) = alerts_port {
+        alerts::attach(&window, port);
     }
     connection::register(&window, session);
     Ok(window)
