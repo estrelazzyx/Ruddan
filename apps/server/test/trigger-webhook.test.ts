@@ -188,6 +188,8 @@ it('FR-ORG-06 从只有十分钟回执的旧库升级，保留执行中的派活
   const runId = list().runs[0]!.id;
   // 将当前临时库还原成 v1。只保留旧版已记录的时间、规则和回执。
   f.app.orchestrator.store.db.raw.exec(`
+    DROP TRIGGER remember_uncertain_webhook;
+    DROP TABLE trigger_uncertain_events;
     DROP TABLE trigger_event_runs;
     UPDATE schema_modules SET version=1 WHERE name='triggers';
   `);
@@ -256,4 +258,100 @@ it('FR-ORG-06 已送到驱动但中断的 Webhook 过期重投保留原待核实
   assert.equal(await post('hang', sign('hang')), 200);
   assert.deepEqual(list().runs.map(r => r.id), [run.id]);
   assert.equal(f.claude.sessions.length, 1);
+});
+
+// 模拟其它定时任务已经占满历史窗口，不需要实际启动一千个智能体。
+function fillHistory(db: import('node:sqlite').DatabaseSync, start: number) {
+  db.prepare(`WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<1000)
+    INSERT INTO trigger_runs(id,ruleId,revision,name,kind,scheduledAt,state)
+    SELECT 'recent-'||i,'other','old','recent','scheduled',?+i,'skipped' FROM seq`).run(start);
+}
+
+for (const step of [1, 2]) {
+  it('FR-ORG-06/09 历史清理、重启后，不能重复执行结果待核实的 Webhook 第 ' + step + ' 步', async t => {
+    const { f, clock, list, active, sign, post, restart } = await webhookHost(t, step === 1 ? {} : {
+      steps: [{ kind: 'agent', driverId: 'codex', prompt: '第二步' }],
+    });
+    const original = f.app.orchestrator.execute.bind(f.app.orchestrator);
+    let calls = 0;
+    t.mock.method(f.app.orchestrator, 'execute', (command: unknown, ctx?: Parameters<typeof original>[1]) =>
+      original(command, ctx?.firstMessage && ++calls === step
+        ? { ...ctx, firstMessage: { ...ctx.firstMessage, text: 'hang' } } : ctx));
+    const body = '待核实的外部事件';
+    assert.equal(await post(body, sign(body)), 202);
+    const driver = step === 1 ? f.claude : f.codex;
+    await waitFor(() => driver.sessions[0]?.received[0] === 'write:hang', '选中步骤已实际写入');
+    const runId = list().runs[0]!.id;
+    await restart();
+    assert.equal(list().runs[0]?.state, 'unconfirmed');
+    clock.advance(11 * minute);
+    const repo = f.app.ctx.triggers.repo;
+    if (step === 2) await waitFor(() =>
+      repo.db.prepare('SELECT phase FROM trigger_flows WHERE rootId=?').get(runId)?.phase === 'done', '第二步结果落盘');
+    fillHistory(repo.db, clock.now());
+    repo.prune(clock.now());
+    assert.equal(repo.db.prepare('SELECT 1 FROM trigger_runs WHERE id=?').get(runId), undefined);
+    assert.equal(repo.db.prepare('SELECT 1 FROM trigger_seen').get(), undefined);
+    assert.equal(repo.db.prepare('SELECT 1 FROM trigger_event_runs').get(), undefined);
+    const guards = repo.db.prepare('SELECT * FROM trigger_uncertain_events').all();
+    assert.equal(guards.length, 1);
+    assert.deepEqual(Object.keys(guards[0]!), ['ruleId', 'event']);
+    assert.equal(guards[0]!.ruleId, active.id);
+    assert.match(String(guards[0]!.event), /^[a-f0-9]{64}$/);
+    await restart();
+    assert.equal(await post(body, sign(body)), 200, '同一事件应去重');
+    assert.equal(driver.sessions.length, 1);
+    assert.equal(await post(body, sign(body, 'new-event')), 202, '新事件号可继续派发');
+    await waitFor(() => driver.sessions.length === 2, '仅新事件启动一次');
+    await f.call('trigger.remove', revision(active));
+    assert.equal(f.app.ctx.triggers.repo.db.prepare('SELECT 1 FROM trigger_uncertain_events').get(), undefined);
+  });
+}
+
+it('FR-ORG-06 升级后在清理时写入失败，仍按规则保护原事件，其他规则及已完成任务可正常启动', async t => {
+  const { f, clock, active, post, sign, restart, list, save, set, secret, settled } = await webhookHost(t);
+  const body = '同一事件在不同规则下各自处理';
+  // 先保留一条已完成记录。只应保护状态待核实的那一条。
+  assert.equal(await post(body, sign(body, 'completed')), 202);
+  await settled();
+  assert.equal(list().runs[0]!.state, 'completed');
+  clock.advance(minute);
+  const core = f.app.orchestrator;
+  const original = core.execute.bind(core);
+  t.mock.method(core, 'execute', (command: unknown, ctx?: Parameters<typeof original>[1]) =>
+    original(command, ctx?.firstMessage ? { ...ctx, firstMessage: { ...ctx.firstMessage, text: 'hang' } } : ctx));
+  assert.equal(await post(body, sign(body)), 202);
+  await waitFor(() => f.claude.sessions[1]?.received[0] === 'write:hang', '第二条已尝试写入');
+  const pending = list().runs[0]!.id;
+  // 还原为仅有事件与运行关联的旧库，再启动当前版本。
+  core.store.db.raw.exec(`
+    DROP TRIGGER remember_uncertain_webhook;
+    DROP TABLE trigger_uncertain_events;
+    UPDATE schema_modules SET version=2 WHERE name='triggers';
+  `);
+  await restart();
+  assert.equal(list().runs[0]!.state, 'unconfirmed');
+  clock.advance(11 * minute);
+  const repo = f.app.ctx.triggers.repo;
+  const db = repo.db;
+  fillHistory(db, clock.now() - minute);
+  db.exec(`CREATE TEMP TRIGGER cannot_save BEFORE INSERT ON trigger_uncertain_events
+    BEGIN SELECT RAISE(ABORT, 'simulated failure'); END`);
+  assert.throws(() => repo.prune(clock.now()), /simulated failure/);
+  assert.ok(db.prepare('SELECT 1 FROM trigger_runs WHERE id=?').get(pending));
+  assert.equal(await post(body, sign(body)), 200);
+  db.exec('DROP TRIGGER cannot_save');
+  repo.prune(clock.now());
+  assert.equal(db.prepare('SELECT count(*) AS n FROM trigger_uncertain_events').get()?.n, 1);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM trigger_runs').get()?.n, 1000);
+  await restart();
+  const same = await set(await save({ when }, secret), true);
+  assert.equal(await post(body, sign(body), same.hookPath!), 202, '事件号按规则隔离');
+  await settled();
+  assert.equal(await post('late', sign('late')), 200, '原事件更新正文仍不得重派');
+  assert.equal(await post(body, sign(body, 'completed')), 202, '已完成事件仍按原去重期限处理');
+  await settled();
+  assert.equal(f.claude.sessions.length, 4);
+  await f.call('trigger.remove', revision(active));
+  assert.equal(f.app.ctx.triggers.repo.db.prepare('SELECT 1 FROM trigger_uncertain_events').get(), undefined);
 });

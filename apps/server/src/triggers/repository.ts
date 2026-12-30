@@ -68,6 +68,21 @@ export class TriggerRepository {
       INSERT INTO trigger_event_runs(event,runId)
         SELECT s.event,r.id FROM trigger_seen s JOIN trigger_runs r
         ON r.ruleId=s.ruleId AND r.scheduledAt=s.at AND r.kind='webhook';
+    `, `
+      -- 待核实的投递可能已经执行。历史滚动时只保留同一规则下的事件摘要。
+      CREATE TABLE trigger_uncertain_events (
+        ruleId TEXT NOT NULL REFERENCES trigger_rules(id) ON DELETE CASCADE,
+        event TEXT NOT NULL, PRIMARY KEY(ruleId,event)
+      ) WITHOUT ROWID;
+      CREATE TRIGGER remember_uncertain_webhook BEFORE DELETE ON trigger_runs
+        WHEN OLD.kind='webhook' AND (OLD.state='unconfirmed' OR EXISTS (
+          SELECT 1 FROM trigger_flows f WHERE f.rootId=OLD.id AND f.phase='done'
+            AND json_extract(f.trace,'$[#-1].state')='unconfirmed'
+        ))
+        BEGIN
+          INSERT OR IGNORE INTO trigger_uncertain_events(ruleId,event)
+          SELECT OLD.ruleId,event FROM trigger_event_runs WHERE runId=OLD.id;
+        END;
     `]);
     this.flows = new TriggerFlows(this);
   }
@@ -227,8 +242,9 @@ export class TriggerRepository {
   }
 
   protectedWebhook(ruleId: string, event: string) {
-    return !!this.db.prepare(`SELECT 1 FROM trigger_event_runs e JOIN trigger_runs r ON r.id=e.runId
-      WHERE e.event=? AND r.ruleId=? AND (${protectEvent}) LIMIT 1`).get(event, ruleId);
+    return !!this.db.prepare(`SELECT 1 FROM trigger_uncertain_events WHERE ruleId=? AND event=?
+      UNION ALL SELECT 1 FROM trigger_event_runs e JOIN trigger_runs r ON r.id=e.runId
+      WHERE e.event=? AND r.ruleId=? AND (${protectEvent}) LIMIT 1`).get(ruleId, event, event, ruleId);
   }
 
   collect(now: number) {
