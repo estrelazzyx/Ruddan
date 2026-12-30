@@ -9,7 +9,13 @@
 //! 2. **只信任一个来源。** 窗口只显示启动时那一个来源（本机是回环地址）的页面；别的来源不留在应用里，自定义协议一律拒绝。
 //! 3. **`--url <地址>` 是仅远程模式**（FR-RMT-14）：显示一个已经在运行的服务端，不在本机启动任何东西。
 
+mod connection;
 mod downloads;
+mod startup;
+
+pub use connection::desktop_builder;
+#[cfg(feature = "native-smoke")]
+pub use connection::{build_chooser, check_startup_choice};
 #[cfg(target_os = "linux")]
 mod gtk_exports;
 
@@ -32,17 +38,6 @@ enum Plan {
     Local { home: PathBuf, launcher: PathBuf },
     /// 这台机器上还没有装 Ruddan：试试应用包里带的那份。
     NotInstalled { home: PathBuf },
-}
-
-/// 取一个参数的值：`--url x` 与 `--url=x` 都认。与 argumentOf 相同。
-fn argument_value(args: &[String], name: &str) -> Option<String> {
-    let long = format!("--{name}");
-    if let Some(position) = args.iter().position(|token| *token == long) {
-        return args.get(position + 1).cloned();
-    }
-    let prefix = format!("--{name}=");
-    args.iter()
-        .find_map(|token| token.strip_prefix(&prefix).map(str::to_owned))
 }
 
 fn marina_home() -> PathBuf {
@@ -69,30 +64,12 @@ fn requested_remote(args: &[String]) -> bool {
         .any(|arg| arg == "--url" || arg.starts_with("--url="))
 }
 
-/// 与 planStartup 使用相同的规则。
-fn plan(args: &[String]) -> Result<Plan, String> {
-    if requested_remote(args) {
-        let raw = argument_value(args, "url").ok_or("--url 后缺少远程地址")?;
-        let invalid = "--url 后需要完整的 HTTP 或 HTTPS 地址";
-        let (scheme, rest) = raw.split_once("://").ok_or(invalid)?;
-        if !matches!(scheme.to_ascii_lowercase().as_str(), "http" | "https")
-            || rest.is_empty()
-            || rest.starts_with(['/', '?', '#'])
-            || raw.contains(['\r', '\n', '\t', '\\'])
-        {
-            return Err(invalid.to_owned());
-        }
-        let url = tauri::Url::parse(&raw).map_err(|_| invalid)?;
-        if !url.username().is_empty()
-            || url.password().is_some()
-            || url.query().is_some()
-            || url.fragment().is_some()
-        {
-            return Err("--url 不能带用户名、密码、查询串或片段".to_owned());
-        }
-        return Ok(Plan::Remote {
-            url: url.as_str().trim_end_matches('/').to_owned(),
-        });
+/// Only a resolved local choice can reach the launcher checks.
+fn plan(choice: startup::Choice) -> Result<Plan, String> {
+    match choice {
+        startup::Choice::Remote { url } => return Ok(Plan::Remote { url }),
+        startup::Choice::Ask {} => return Err("请先选择一个环境".into()),
+        startup::Choice::Local {} => {}
     }
     let home = marina_home();
     if home.as_os_str().is_empty() {
@@ -248,7 +225,11 @@ pub struct Startup {
 }
 
 pub fn start(app: &tauri::AppHandle, args: &[String]) -> Result<Startup, String> {
-    let (raw, local) = match plan(args)? {
+    start_selected(app, connection::selected(app, args)?)
+}
+
+fn start_selected(app: &tauri::AppHandle, choice: startup::Choice) -> Result<Startup, String> {
+    let (raw, local) = match plan(choice)? {
         Plan::Remote { url } => (url, false),
         Plan::Local { home, launcher } => (local_url(app, &home, Some(&launcher))?, true),
         Plan::NotInstalled { home } => (local_url(app, &home, None)?, true),
@@ -266,7 +247,18 @@ pub fn build_window<'a>(
     download_dir: Option<PathBuf>,
     prepare: impl FnOnce(Builder<'a>) -> Builder<'a>,
 ) -> tauri::Result<tauri::WebviewWindow> {
+    named_window(app, "main", startup, download_dir, prepare)
+}
+
+fn named_window<'a>(
+    app: &'a tauri::AppHandle,
+    label: &str,
+    startup: Startup,
+    download_dir: Option<PathBuf>,
+    prepare: impl FnOnce(Builder<'a>) -> Builder<'a>,
+) -> tauri::Result<tauri::WebviewWindow> {
     let origin = startup.url.origin().ascii_serialization();
+    let session = connection::Session::from_startup(&startup);
     let allowed = origin.clone();
     let downloads = if startup.local {
         download_dir.filter(|dir| dir.is_absolute() && dir.is_dir())
@@ -285,9 +277,9 @@ pub fn build_window<'a>(
         .map(|_| gtk_exports::Interceptor::default());
     #[cfg(target_os = "linux")]
     let gate = exports.clone();
-    let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(startup.url))
+    let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::External(startup.url))
         .initialization_script(capability)
-        .title("Ruddan")
+        .title(session.title())
         .inner_size(1280.0, 820.0)
         .min_inner_size(380.0, 560.0)
         .on_navigation(move |target| {
@@ -326,6 +318,7 @@ pub fn build_window<'a>(
     if let Some(exports) = exports {
         exports.attach(&window)?;
     }
+    connection::register(&window, session);
     Ok(window)
 }
 
@@ -335,7 +328,11 @@ pub fn build_startup_notice<'a>(
     args: &[String],
     prepare: impl FnOnce(Builder<'a>) -> Builder<'a>,
 ) -> tauri::Result<tauri::WebviewWindow> {
-    let page = if requested_remote(args) {
+    let page = if requested_remote(args)
+        || args
+            .iter()
+            .any(|flag| flag.starts_with("--choose=") || flag.starts_with("--local="))
+    {
         "index.html#remote"
     } else {
         "index.html"
@@ -368,12 +365,20 @@ pub fn context() -> tauri::Context<tauri::Wry> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    desktop_builder()
         .setup(|app| {
             let args: Vec<String> = std::env::args().skip(1).collect();
             let handle = app.handle().clone();
             std::thread::spawn(move || {
-                let result = start(&handle, &args);
+                let selection = connection::selected(&handle, &args);
+                if matches!(selection, Ok(startup::Choice::Ask {})) {
+                    if let Err(error) = connection::show(&handle) {
+                        eprintln!("[ruddan] 无法打开连接窗口 {error}");
+                        handle.exit(1);
+                    }
+                    return;
+                }
+                let result = selection.and_then(|choice| start_selected(&handle, choice));
                 let ui = handle.clone();
                 if let Err(error) = handle.run_on_main_thread(move || display(&ui, &args, result)) {
                     eprintln!("[ruddan] 主窗口调度失败 {error}");
@@ -405,7 +410,8 @@ mod tests {
                 vec!["--url".into(), input.into()],
                 vec![format!("--url={input}")],
             ] {
-                match plan(&args).unwrap() {
+                let choice = startup::resolve(&args, || unreachable!()).unwrap();
+                match plan(choice).unwrap() {
                     Plan::Remote { url } => assert_eq!(url, expected),
                     _ => panic!("remote must not use a local launcher"),
                 }
@@ -415,7 +421,7 @@ mod tests {
 
     #[test]
     fn missing_remote_address_never_starts_local() {
-        assert!(plan(&["--url".into()]).is_err());
+        assert!(startup::resolve(&["--url".into()], || unreachable!()).is_err());
         for raw in [
             "",
             "https://",
@@ -425,7 +431,7 @@ mod tests {
             "https://example.org/a?x",
             "https://example.org/#b",
         ] {
-            assert!(plan(&[format!("--url={raw}")]).is_err());
+            assert!(startup::resolve(&[format!("--url={raw}")], || unreachable!()).is_err());
         }
     }
 

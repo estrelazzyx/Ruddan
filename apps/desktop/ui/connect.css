@@ -1,0 +1,80 @@
+* { box-sizing: border-box }
+:root {
+  color-scheme: light dark;
+  --ink: #182231; --paper: #fbfcfe; --panel: #fff; --muted: #566379; --line: #d9dfe6;
+  --accent: #1458ae; --chosen: #eff6ff; --shadow: #192e5312; --warn: #ac3826; --positive: #11744d;
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  color: var(--ink); background: var(--paper); accent-color: var(--accent);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #ebf1fa; --paper: #16191e; --panel: #1e232b; --muted: #b0bbcc; --line: #3b4350;
+    --accent: #8dbdff; --chosen: #202d42; --shadow: #0002; --warn: #ffb2a6; --positive: #74dbb4;
+  }
+}
+[hidden] { display: none !important }
+body, p, h1, fieldset { margin: 0 }
+form, main { display: flex; flex-direction: column }
+main { min-height: 100vh }
+form { flex: 1 }
+main { max-width: 580px; margin: 0 auto; padding: 16px clamp(17px, 6vw, 34px) 15px }
+header, .brand, .actions, .row { display: flex; align-items: center; gap: 10px }
+header, .row { justify-content: space-between }
+.brand { font-weight: 650; font-size: 16px; letter-spacing: -.25px }
+.brand span { position: relative; width: 27px; height: 27px; border-radius: 7px; background: #182231 }
+.brand span::before, .brand span::after { content: ""; position: absolute; border-radius: 50% }
+.brand span::before { inset: 6px; border: 2px solid #edf4ff }
+.brand span::after { background: #edf4ff; right: 6px; top: 6px; width: 4px; height: 4px }
+h1 { margin-top: 9px; font-size: 24px; line-height: 1.35; font-weight: 640; letter-spacing: -.5px }
+p, small { color: var(--muted); font-size: 13px; overflow-wrap: anywhere }
+#summary { margin-top: 4px; user-select: text }
+fieldset { flex: 1; min-width: 0; padding: 0 0 16px; border: none; margin-top: 14px }
+legend { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden }
+button, select, input { font: inherit; color: inherit; margin: 0 }
+button, select, input[type=url] { border-radius: 8px; border: 1px solid var(--line); background: var(--panel); padding: 7px 10px; min-height: 37px }
+button, select, input[type=radio], .option { cursor: pointer }
+button { min-width: 96px; padding: 8px 16px; font-weight: 560; box-shadow: 0 1px 2px var(--shadow) }
+button:hover:enabled, .option:hover { border-color: var(--accent) }
+button:disabled, fieldset:disabled { cursor: default; opacity: .55 }
+#language { min-width: 0; padding: 4px 9px; margin-right: -8px; min-height: 30px; color: var(--muted); background: none; border-color: transparent; box-shadow: none; font-size: 13px }
+#language:hover { color: var(--accent); background: var(--chosen) }
+.option { display: grid; grid-template-columns: 24px minmax(0,1fr) auto; gap: 12px; align-items: center;
+  padding: 12px 14px; margin: 0 0 9px; border: 1px solid var(--line); background: var(--panel); border-radius: 11px }
+.option:has(:checked) { background: var(--chosen); border-color: var(--accent); box-shadow: inset 0 0 0 .5px var(--accent) }
+.option svg { width: 22px; height: 22px; fill: none; stroke: var(--muted); stroke-width: 1.7; stroke-linecap: round }
+.option:has(:checked) svg { stroke: var(--accent) }
+.option strong { font-weight: 600; font-size: 15px }
+.option input { width: 17px; height: 17px; margin-left: 4px }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
+small { display: block; margin-top: 2px }
+#local-fields, #host-fields, .row { margin-top: 12px }
+#local-help { padding: 13px 14px; border-radius: 10px; background: var(--chosen) }
+#local-help strong { font-size: 13px; font-weight: 600 }
+#local-help p { margin-top: 4px }
+#local-address { cursor: text; user-select: all }
+#use-host { color: var(--accent); background: var(--chosen); border-color: transparent; padding: 5px 9px; margin-top: 3px; font-size: 13px }
+#use-host:hover { border-color: var(--accent) }
+input[type=url], select, .option { scroll-margin-bottom: 108px }
+#local-address, #address { width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: 13px; margin: 6px 0 3px }
+#address[aria-invalid=true] { border-color: var(--warn) }
+.row label { flex-shrink: 0 }
+.row select { width: 61%; min-width: 0; text-overflow: ellipsis }
+#next-hint { margin-top: 7px }
+#next-hint:empty, #status:empty { display: none }
+.footer { position: sticky; bottom: 0; background: var(--paper); box-shadow: 0 15px 0 var(--paper); border-top: 1px solid var(--line); padding-top: 13px; margin-top: 0 }
+#status { color: var(--positive); margin-bottom: 11px }
+#status[data-error], #summary[data-error] { color: var(--warn) }
+.actions { justify-content: flex-end }
+#open { background: var(--ink); color: var(--paper); border-color: var(--ink); font-weight: 600 }
+#open:hover:enabled { background: var(--accent); border-color: var(--accent) }
+@media (max-width: 390px), (max-height: 495px) {
+  main { padding: 13px 16px }
+  h1 { margin-top: 8px; font-size: 21px }
+  fieldset, #host-fields, .row { margin-top: 12px }
+  .option { padding: 10px; gap: 9px }
+  .footer { padding: 11px 0 9px; margin-bottom: -9px }
+  .actions button { flex: 1; padding-inline: 5px }
+}
+@media (forced-colors: active) {
+  .option:has(:checked) { outline: 2px solid Highlight }
+}

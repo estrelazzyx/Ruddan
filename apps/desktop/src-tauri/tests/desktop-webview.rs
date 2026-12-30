@@ -1,4 +1,6 @@
 //! FR-RMT-02、FR-RMT-14、FR-SEC-06。独立进程中的真实隐藏 WebView，仅由 verify-webview.mjs 启动。
+mod chooser;
+
 use marina_desktop_lib::{build_startup_notice, build_window, start};
 use std::{fs, path::PathBuf, time::Duration};
 use tauri::{webview::PageLoadEvent, Manager};
@@ -44,11 +46,15 @@ fn main() {
         root.join("home")
     );
     let args: Vec<_> = std::env::args().skip(1).collect();
-    tauri::Builder::default()
+    marina_desktop_lib::desktop_builder()
         .setup(move |app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Prohibited);
             let handle = app.handle().clone();
+            if let Ok(step) = std::env::var("MARINA_DESKTOP_TEST_CONNECT") {
+                chooser::exercise(&handle, &args, step)?;
+                return Ok(());
+            }
             if let Ok(mode) = std::env::var("MARINA_DESKTOP_TEST_NOTICE") {
                 startup_failure(&handle, &args, &mode)?;
                 return Ok(());

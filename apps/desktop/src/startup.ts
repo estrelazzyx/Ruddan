@@ -8,7 +8,7 @@
  *    关掉窗口服务端照常运行（FR-ENV-01），后台服务也一律从 `bin/marina` 这份不会被更新替换的副本启动（FR-ENV-11）。
  *    一个环境只有一个服务端（DP-1）：界面、命令行、桌面壳都只是它的客户端，所以绝不起第二个去抢同一份数据目录。
  * 2. **只信任一个来源。** 只显示启动时那一个来源（本机是回环地址）的页面。别的来源不留在应用里，自定义协议一律拒绝。
- * 3. **`--url <地址>` 是仅远程模式**（FR-RMT-14）：连一个已经在运行的服务端，不在本机启动。
+ * 3. **仅远程模式**（FR-RMT-14）只连接已有服务。显式的 --url、--local 或 --choose 优先于保存的设置。
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -26,6 +26,8 @@ export class StartupError extends Error {
 }
 
 export type StartupPlan =
+  /** 等用户确认，暂不启动服务或连接主机。 */
+  | { action: 'choose' }
   /** 仅远程：显示这个地址，不在本机启动任何东西。 */
   | { action: 'remote'; url: string; origin: string }
   /** 本机：经启动器启动或复用服务端，然后显示它。 */
@@ -52,34 +54,47 @@ export function launcherPath(home: string, platform: NodeJS.Platform = process.p
   return platform === 'win32' ? win32.join(home, 'bin', 'marina.exe') : join(home, 'bin', 'marina');
 }
 
+function remote(raw: unknown): Extract<StartupPlan, { action: 'remote' }> {
+  const invalid = () => new StartupError('请使用完整的 HTTP 或 HTTPS 地址，去掉账号、密码、查询参数和片段。', { usage: true });
+  if (typeof raw !== 'string' || Buffer.byteLength(raw) > 4096 || !/^https?:\/\/[^/?#\\]/i.test(raw) ||
+      /[\s?#\\]/u.test(raw) || raw.split('/')[2]?.includes('@') ||
+      Array.from(raw).some(ch => /\p{Cc}/u.test(ch)) || !URL.canParse(raw)) throw invalid();
+  const parsed = new URL(raw);
+  const url = parsed.href.replace(/\/+$/, '');
+  if (parsed.username || parsed.password || parsed.port === '0' || url.length > 4096) throw invalid();
+  return { action: 'remote', url, origin: parsed.origin };
+}
+
 export function planStartup(facts: {
   argv: readonly string[];
   env?: Record<string, string | undefined>;
   platform?: NodeJS.Platform;
+  /** 从桌面自身配置读取。文件不存在时返回 undefined，其他失败抛出异常。 */
+  readPreference?: () => unknown;
   /** 文件在不在。测试里换掉。 */
   exists?: (path: string) => boolean;
 }): StartupPlan {
   const platform = facts.platform ?? process.platform;
   const exists = facts.exists ?? existsSync;
-  const url = argumentOf(facts.argv, 'url');
-  const askedForUrl = facts.argv.some((token) => token === '--url' || token.startsWith('--url='));
-  if (askedForUrl) {
-    let parsed: URL;
+  const flags = facts.argv.filter(arg => /^--(?:url|local|choose)(?:=|$)/.test(arg));
+  if (flags.length > 1 || flags.some(arg => /^--(?:local|choose)=/.test(arg))) {
+    throw new StartupError('请选择一种启动方式，可用 --url、--local 或 --choose。', { usage: true });
+  }
+  if (flags[0] === '--choose') return { action: 'choose' };
+  if (flags[0]?.startsWith('--url')) return remote(argumentOf(facts.argv, 'url'));
+  if (flags.length === 0 && facts.readPreference) {
     try {
-      // 写了 --url 却没给值（或者给了空的）也走这里：new URL(undefined) 会抛，报出来的话是一样的。
-      if (!url || !/^https?:\/\/[^/?#\\]/i.test(url) || /[\r\n\t\\]/.test(url)) throw new Error();
-      parsed = new URL(url);
+      const saved = facts.readPreference();
+      if (saved !== undefined) {
+        if (!saved || typeof saved !== 'object' || !('mode' in saved)) return { action: 'choose' };
+        const count = Object.keys(saved).length;
+        if (saved.mode === 'remote' && count === 2 && 'url' in saved) return remote(saved.url);
+        if (saved.mode !== 'local' || count !== 1) return { action: 'choose' };
+      }
     } catch {
-      throw new StartupError('--url 后面需要完整的 HTTP 或 HTTPS 地址，例如 --url http://127.0.0.1:47100', { usage: true });
+      // 已有偏好读取失败时，用户可能选择了仅远程。必须先询问。
+      return { action: 'choose' };
     }
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      throw new StartupError(`--url 只接受 http:// 或 https:// 的地址，不是 ${parsed.protocol}//`, { usage: true });
-    }
-    if (parsed.username !== '' || parsed.password !== '' || url.includes('?') || url.includes('#')) {
-      throw new StartupError('--url 的地址里不要带用户名密码、查询串或 #片段：凭据不放进地址', { usage: true });
-    }
-    const origin = parsed.origin;
-    return { action: 'remote', url: `${origin}${parsed.pathname.replace(/\/+$/, '')}`, origin };
   }
   const home = marinaHome(facts.env);
   const launcher = launcherPath(home, platform);

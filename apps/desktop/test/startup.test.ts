@@ -78,6 +78,33 @@ describe('启动参数：这次是仅远程，还是本机', () => {
   });
 });
 
+describe('桌面启动偏好与单次覆盖', () => {
+  const exists = (): boolean => assert.fail('选择与仅远程模式不检查本机安装');
+  const readPreference = (): never => assert.fail('指定参数不应读取偏好');
+  it('FR-RMT-14 保存的远程地址保留端口与路径，每次询问和异常设置都暂停启动', () => {
+    const saved = { mode: 'remote', url: 'https://HOST.example:449/work/' };
+    assert.deepEqual(planStartup({ argv: [], exists, readPreference: () => saved }),
+      { action: 'remote', url: 'https://host.example:449/work', origin: 'https://host.example:449' });
+    for (const bad of [null, {}, { mode: 'ask' }, { mode: 'local', url: saved.url }, { mode: 'remote', url: 'x' }]) {
+      assert.deepEqual(planStartup({ argv: [], exists, readPreference: () => bad }), { action: 'choose' });
+    }
+    assert.equal(planStartup({ argv: [], exists, readPreference: () => { throw new Error(); } }).action, 'choose');
+    for (const entry of [{ mode: 'local' }, undefined]) {
+      assert.equal(planStartup({ argv: [], exists: existsOnly(), readPreference: () => entry }).action, 'not-installed');
+    }
+  });
+
+  it('显式参数仅选一种，地址不得含登录信息、无效端口或换行', () => {
+    assert.equal(planStartup({ argv: ['--local'], readPreference, exists: existsOnly() }).action, 'not-installed');
+    assert.equal(planStartup({ argv: ['--choose'], readPreference, exists }).action, 'choose');
+    assert.equal(planStartup({ argv: ['--url=http://[::1]:5100/'], readPreference, exists }).action, 'remote');
+    for (const argv of [['--url=https://host', '--local'], ['--url=a', '--url=b'], ['--choose=1'], ['--local', '--choose'],
+      ...['http://@host', 'https://host:0', 'https://host/x\n', 'https://host/' + '字'.repeat(600)].map(value => ['--url', value])]) {
+      assert.throws(() => planStartup({ argv, readPreference, exists }), StartupError);
+    }
+  });
+});
+
 describe('启动器说了什么', () => {
   it('从输出里取界面地址；只认回环地址', () => {
     assert.equal(urlFromOutput('服务端已启动：http://127.0.0.1:47100（进程 4242）'), 'http://127.0.0.1:47100');

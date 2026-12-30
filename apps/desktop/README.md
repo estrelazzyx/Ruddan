@@ -1,13 +1,37 @@
 # Ruddan 桌面应用（Tauri 2）
 
-桌面窗口加载与浏览器相同的 Web 界面。默认使用本机服务，带 `--url` 时只连接指定主机。macOS 还提供 [Swift 桌面壳](../desktop-macos/README.md)，两者各有独立的构建和验证入口。
+桌面窗口加载与浏览器相同的 Web 界面。首次启动使用本机服务，以后可以从菜单选择其他主机或设置每次询问。macOS 还提供 [Swift 桌面壳](../desktop-macos/README.md)，两者各有独立的构建和验证入口。
 
 ## 启动与退出
+
+打开「连接 / Connect → 启动与连接」，快捷键为 Mac 上的 `⌘⇧O` 或 Windows、Linux 上的 `Ctrl+Shift+O`。打开新的主机会保留原有窗口。在「已打开的窗口」里选择原来的环境，点「回到窗口」就能继续之前的工作。窗口列表只在当前进程内有效。
+
+| 需要的效果 | 怎么选 |
+| --- | --- |
+| 使用桌面版自带的服务 | 选「本机环境」并打开。服务运行后，可在同一窗口复制地址，在本机浏览器继续访问。 |
+| 找到原来浏览器里的对话 | 选「连接已有主机」，输入原地址。例如 `http://127.0.0.1:47100`。如果粘贴的是带 `#/` 的对话链接，可点「去掉页面片段」并核对主机地址。 |
+| 临时换到另一台主机 | 「下次启动」选「保持原设置」，然后打开。按主机页面提示配对。切换不会把对话或文件迁移到另一台电脑。 |
+| 以后只连接该主机 | 选「记住本次选择」。点「仅保存」只改下次启动，点「打开」同时访问这台主机。 |
+| 每次打开时自己选 | 选「每次询问」并点「仅保存」，下次启动会先显示选择窗口。 |
+| 忘记之前记住的主机 | 保存「本机环境」或「每次询问」。这会清除启动地址，设备授权仍由主机的「设备配对与共享」管理。 |
+
+桌面版把启动选择写入当前用户的应用配置目录 `dev.marina.desktop/startup.json`。只保存启动方式和你明确选择记住的主机地址。地址包含可选的路径，请勿在路径中填写密钥。读不到已有配置时会先询问。命令行的 `--choose`、`--local` 和 `--url` 任选一种，只覆盖本次启动。第一次就希望先选择主机时，可直接运行以下命令。
+
+~~~sh
+# macOS，已安装到「应用程序」
+open -n /Applications/Ruddan.app --args --choose
+# Linux
+marina-desktop --choose
+~~~
+
+Windows 可在安装目录运行 `marina-desktop.exe --choose`，也可以将 ` --choose` 追加到桌面快捷方式目标的引号之后。
+
+### 窗口与服务
 
 - 本机优先使用 `$MARINA_HOME/bin/marina`，安装根目录默认为 `~/.marina`。未安装命令行工具时，带单文件服务的应用包会调用内置的 `marina-engine/marina start`。首次展开位置、私有运行时和数据目录见[单文件版说明](../../install/packaging/single-executable.md)。
 - 桌面、CLI 与浏览器复用同一个本机服务。关闭窗口后，服务和线程继续运行。在已经安装命令行工具的主机用 `ruddan status` 和 `ruddan stop` 核对或停止。如果只安装了 macOS 应用，可在对应应用包的 `Contents/Resources/marina-engine/` 下运行 `./marina status` 或 `./marina stop`。
 - `marina-desktop --url https://ruddan.example.org/app` 以仅远程模式启动，不安装或启动本机服务。可用 `--url=地址`。地址需包含 HTTP 或 HTTPS 协议与主机，不含用户名、密码、查询参数、片段或配对码。程序会保留远程地址的端口与路径。需要跨网络连接时请使用可信的 HTTPS 网关，在页面中完成配对。
-- 窗口只允许当前来源的 HTTP 或 HTTPS 页面。另开窗口和其他协议导航会被拒绝。网页没有原生文件、进程、终端或系统命令的 IPC 权限。界面通过 Ruddan 自身的 RPC 工作，权限边界见[安全模型](../../SECURITY.md)。
+- 每个对话窗口只允许首次连接的 HTTP 或 HTTPS 来源。网页自行打开新窗口和其他协议导航会被拒绝。启动设置的两项调用仅在内置的连接窗口启用，对话网页没有原生文件、进程、终端或系统命令的 IPC 权限。界面通过 Ruddan 自身的 RPC 工作，权限边界见[安全模型](../../SECURITY.md)。
 - 本机页面可将使用数据和诊断快照导出到系统下载目录。只接受当前页面来源生成的对应 JSON，保留原文件，重名时增加编号。下载目录未配置或不存在时，保存按钮不可用。仅远程模式关闭这项原生下载。Swift 壳的保存面板由另一套接口处理。
 - Linux 的 WebKitGTK 在下载前先询问导航。只有本机窗口已安装响应处理器时，才允许来自同一服务的临时对象地址继续到下一步。JSON 响应交给下载处理器再核对来源和文件名，其他响应直接忽略。普通临时对象不能替换主页面。网页没有新增的文件或进程调用权限。
 
@@ -46,6 +70,8 @@ npm run app --workspace @marina/desktop -- --bundles deb
 node --test "apps/desktop/test/*.test.ts"
 node_modules/.bin/tsc -p apps/desktop/tsconfig.json
 cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --lib
+# Chromium 离线检查，可选加截图目录
+node apps/desktop/scripts/verify-chooser.mjs
 # macOS
 node apps/desktop/scripts/verify-webview.mjs --package apps/desktop/src-tauri/target/release/bundle/macos/Ruddan.app
 # Linux，在隔离的显示和会话总线中运行
@@ -57,7 +83,8 @@ xvfb-run -a dbus-run-session -- node apps/desktop/scripts/verify-webview.mjs --p
 - TypeScript 覆盖启动计划、端口、来源、已有目录的检查与首次安装。Rust 测试直接执行原生入口的地址解析、导航判定和导出规则。两组规则测试不需要准备内置服务资源。
 - `--package` 在临时目录展开包，检查桌面入口和可执行位，并将内置服务与 `apps/desktop/resources/marina` 逐字节比较。若单文件程序在别处，可将其路径作为位置参数传入。省略 `--package` 可以只检查独立构造的同类目录。测试程序默认使用调试配置编译，追加 `--release` 可使用发布配置。若设置过 `CARGO_TARGET_DIR` 或构建时加了 `--debug`，请相应调整包路径。
 - 使用同一套原生启动和窗口逻辑的隐藏测试程序加载真实设置页，核对使用数据的下载与预览、诊断包的路径脱敏和两份独立文件。测试还尝试打开普通临时对象，要求原文档保持可用。关闭窗口后 CLI 复用原服务。第二个全新窗口以仅远程模式访问同一个回环地址，检查没有创建新服务或文件。测试结束后停止临时服务。
-- 本机验收使用 macOS arm64 和 Debian 12 arm64 虚拟机、Rust 1.101 和 Tauri 2.13。另在虚拟机中安装 `.deb`，启动实际桌面程序、核对内置服务与 CLI 的进程及环境相同，再停止服务并卸载。测试不用真实账号或真实登录项。Windows 的原生运行情况需另行记录，系统服务注册尚未接入。
+- 连接测试核对原生菜单、无效地址、仅保存与多次重启、损坏设置、原窗口草稿保留及另开窗口。单独的布局测试使用模拟连接接口，在离线 Chromium 中检查中英文、浅色和深色、鼠标与键盘。
+- 安装与卸载应在目标系统单独验收。使用临时目录和测试账号，检查内置服务与 CLI 的进程和环境相同，结束后停止测试服务。Windows 的系统服务注册尚未接入。
 - 不要把编译和回环测试等同于公网、真机或系统签名验收。面向正式用户的构建要单独验证升级、权限和重新登录后的行为。
 
 ## 保留的目录版打包流程

@@ -76,6 +76,9 @@ export function chrome(directory, { deviceScaleFactor } = {}) {
       width: viewport.width ?? (mobile ? 375 : 1280), height: viewport.height ?? (mobile ? 812 : 880),
       mobile, deviceScaleFactor: deviceScaleFactor ?? (mobile ? 2 : 1),
     });
+    if (viewport.colorScheme) await call('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-color-scheme', value: viewport.colorScheme }],
+    });
     if (mobile) await call('Emulation.setTouchEmulationEnabled', { enabled: true });
     await call('Page.navigate', { url });
     async function evaluate(fn, ...args) {

@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "choose-connection"
+description = "Allow the bundled connection chooser to read and apply a startup choice."
+commands.allow = ["connection_settings", "apply_connection"]

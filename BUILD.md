@@ -46,7 +46,7 @@ node ruddan.mjs
 
 | 构建机 | 准备 | 完整构建的桌面产物 |
 | --- | --- | --- |
-| macOS | Xcode 命令行工具，包含 Swift、macOS SDK 和签名工具 | `Ruddan.dmg` 和 `Ruddan.app.zip` 含本机服务，`Ruddan-WebKit.app.zip` 用于连接已有服务 |
+| macOS 13.5 及以上 | Xcode 命令行工具，包含 Swift、macOS SDK 和签名工具 | `Ruddan.dmg` 和 `Ruddan.app.zip` 含本机服务，`Ruddan-WebKit.app.zip` 用于连接已有服务 |
 | Linux | WebKitGTK 4.1、GTK、librsvg、OpenSSL 和 Debian 打包工具 | `Ruddan.deb` |
 | Windows x64 或 ARM64 | 官方 Node.js 24.24.0、匹配架构的 MSVC、Windows SDK、WebView2 | `Ruddan-setup.exe` |
 
@@ -57,9 +57,20 @@ npm run build:all
 
 macOS 安装时打开 `Ruddan.dmg`，将 Ruddan 拖到「应用程序」。`Ruddan.app.zip` 内是同一个签名应用。需要传给别人时，请同时提供该平台的 `SHA256SUMS`，并注明是否已完成发行签名及公证。
 
-一次构建只面向当前主机的系统和架构。请根据交付目标分别在相应平台构建和验收。完整构建会先完成 Node 运行包。若没有原生工具链，可以先使用该运行包。独立程序在目标平台无需预装 Node.js，使用真实智能体仍需用户自行安装并登录相应程序。
+单次原生构建面向当前主机的系统和架构。请根据交付目标分别在相应平台构建和验收。完整构建会先完成 Node 运行包。若没有原生工具链，可以先使用该运行包。独立程序在目标平台无需预装 Node.js，使用真实智能体仍需用户自行安装并登录相应程序。
 
 macOS 产物在没有发行身份时使用本机签名。对外发布还需要项目所有者完成发行签名、公证及最终产物的重新校验。不要将开发签名当作公证。Linux 和 Windows 的测试条件见[桌面端说明](apps/desktop/README.md)和 [Windows 构建说明](install/packaging/windows/README.md)。
+
+### 合并两个 Mac 架构
+
+在两种 Mac 架构上用相同的源码和 Node.js 版本运行 `npm run build:all`。把各自的 `dist/darwin-arm64/`、`dist/darwin-x64/` 完整复制到同一台 Mac 的 `dist/` 下。两个目录都需要应用 ZIP、独立程序、`Ruddan-build.json` 和 `SHA256SUMS`。仅使用自己构建并确认来源的本机签名版本。
+
+```sh
+node scripts/mac-universal.mjs
+(cd dist/darwin-universal && shasum -a 256 -c SHA256SUMS)
+```
+
+脚本比较两套输入，校验应用与内置服务，分别合并两个架构的桌面程序和服务，并逐个抽回核对。输出包含 `Ruddan.dmg`、`Ruddan.app.zip` 和校验清单。已存在的通用版目录不会被覆盖。此流程使用临时签名，遇到已有发行签名的应用会停止。分发前请按目标渠道重新签名、公证和验证。
 
 ## 4. 复核变更
 

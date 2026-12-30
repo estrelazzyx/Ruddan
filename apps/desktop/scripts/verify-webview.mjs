@@ -69,7 +69,7 @@ function user(name, notice) {
   }
   const run = (file, args) => execFileSync(file, args, { env, cwd: dir, encoding: 'utf8',
     timeout: 65000, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'inherit'] });
-  return { dir, home, downloads, run, preview: () => decodeURIComponent(read(join(dir, 'preview'))) };
+  return { dir, home, downloads, run, env, preview: () => decodeURIComponent(read(join(dir, 'preview'))) };
 }
 
 let local;
@@ -142,6 +142,25 @@ try {
   const status = JSON.parse(cli('env', 'status', '--json'));
   assert.ok(status.ok && status.data.environmentId);
   console.log('本机嵌入启动、导出 ' + Buffer.byteLength(snapshot) + ' B、预览比对、关闭后 CLI 复用通过');
+  const chooser = user('启动与连接');
+  const preference = join(chooser.dir, 'config', 'startup.json');
+  const exercise = (step, saved) => {
+    chooser.env.MARINA_DESKTOP_TEST_CONNECT = step;
+    chooser.env.MARINA_DESKTOP_TEST_SERVER = url;
+    chooser.run(native, ['--choose']);
+    assert.deepEqual(JSON.parse(read(preference)), saved);
+    assert.ok(!existsSync(chooser.home) && !existsSync(join(chooser.dir, 'data')));
+    assert.equal(read(pidFile), pid);
+    assert.deepEqual(readdirSync(chooser.downloads), []);
+  };
+  exercise('first', { mode: 'remote', url });
+  exercise('restore', { mode: 'ask' });
+  exercise('ask', { mode: 'ask' });
+  exercise('return', { mode: 'ask' });
+  exercise('second', { mode: 'ask' });
+  writeFileSync(preference, '{');
+  exercise('damaged', { mode: 'local' });
+  console.log('桌面菜单、选择窗口、仅保存地址、重启复用、每次询问、临时连接和设置损坏恢复通过');
   // DP-1。只连接指定的主机，不能为远程页面创建本机服务、终端或本机数据目录。
   const remote = user('仅远程');
   remote.run(native, ['--url', url + '/']);

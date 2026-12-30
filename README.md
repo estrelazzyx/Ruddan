@@ -10,11 +10,13 @@
 
 | 系统 | 使用方式 |
 | --- | --- |
-| Mac | 打开 `Ruddan.dmg`，把 Ruddan 拖到「应用程序」。也可解压 `Ruddan.app.zip`。 |
+| Mac（macOS 13.5 起） | 打开 `Ruddan.dmg`，把 Ruddan 拖到「应用程序」。也可解压 `Ruddan.app.zip`。 |
 | Windows | 运行 `Ruddan-setup.exe`。 |
 | Debian 或 Ubuntu | 在安装包目录运行 `sudo apt install ./Ruddan.deb`，然后从应用菜单打开。 |
 
-未配置发行证书的本地构建没有完成 Apple 公证或 Windows 发行签名。桌面端的数据保存在安装环境中，源码启动的服务默认使用项目下的 `.data/`。如需在桌面端连接已有主机，可参阅[桌面启动选项](apps/desktop/README.md#启动与退出)。
+**继续以前的对话**　打开「连接 / Connect → 启动与连接」（Mac 上按 `⌘⇧O`，Windows 和 Linux 上按 `Ctrl+Shift+O`）。选择「连接已有主机」，填入原来浏览器里的服务地址。若希望以后双击就回到这里，把「下次启动」改成「记住本次选择」。也可以选「每次询问」。[查看多窗口切换和仅远程启动方法](apps/desktop/README.md#启动与退出)。
+
+桌面版首次打开时使用本机安装环境。源码启动的服务默认用项目里的 `.data/`，两个环境的对话各自保留。未配置发行证书的本地构建没有完成 Apple 公证或 Windows 发行签名。
 
 ## 启动本机服务
 
