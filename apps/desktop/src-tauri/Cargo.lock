@@ -1590,11 +1590,14 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 name = "marina-desktop"
 version = "0.0.1"
 dependencies = [
+ "objc2-app-kit",
+ "objc2-foundation",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
  "webkit2gtk",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

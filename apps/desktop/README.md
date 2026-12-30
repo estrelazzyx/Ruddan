@@ -26,6 +26,14 @@ marina-desktop --choose
 
 Windows 可在安装目录运行 `marina-desktop.exe --choose`，也可以将 ` --choose` 追加到桌面快捷方式目标的引号之后。
 
+### 在系统浏览器中打开链接
+
+点击对话里的网页链接、PR 标题、工单编号、终端端口或侧边浏览器的「用外部浏览器打开」时，桌面会先弹出一个本地确认窗口。先看加粗的目标域名和端口，再核对下方的完整网址。系统浏览器使用自己的登录状态。链接中可能带有查询参数或一次性信息，分享前请核对。
+
+- 「打开」把本次确认的地址交给系统浏览器。无法启动浏览器时，可选「复制链接」。系统不允许自动复制时会选中网址，请按 `⌘C` 或 `Ctrl+C`。
+- 「取消」、Esc、关闭确认窗口或关闭发起请求的对话窗口，都会放弃这次打开请求。同时点击多个链接时，保留先显示的目标，处理后再点击下一条。
+- 仅处理对话窗口顶层页面里用户主动打开的 HTTP 和 HTTPS 新窗口链接。当前对话、草稿和启动主机设置保持不变。外链地址不写入启动偏好。脚本弹窗、嵌入网页、带用户名或密码的地址以及其他协议不使用此入口。
+
 ### 窗口与服务
 
 - 本机优先使用 `$MARINA_HOME/bin/marina`，安装根目录默认为 `~/.marina`。未安装命令行工具时，带单文件服务的应用包会调用内置的 `marina-engine/marina start`。首次展开位置、私有运行时和数据目录见[单文件版说明](../../install/packaging/single-executable.md)。
@@ -72,12 +80,14 @@ node_modules/.bin/tsc -p apps/desktop/tsconfig.json
 cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --lib
 # Chromium 离线检查，可选加截图目录
 node apps/desktop/scripts/verify-chooser.mjs
+node apps/desktop/scripts/verify-links.mjs
 # macOS
 node apps/desktop/scripts/verify-webview.mjs --package apps/desktop/src-tauri/target/release/bundle/macos/Ruddan.app
 # Linux，在隔离的显示和会话总线中运行
 xvfb-run -a dbus-run-session -- node apps/desktop/scripts/verify-webview.mjs --package apps/desktop/src-tauri/target/release/bundle/deb/*.deb
 ~~~
 
+- `verify-links.mjs` 用独立的 Chromium 配置检查鼠标、键盘输入、复制回退和长网址排版。`verify-webview.mjs` 在隐藏的原生窗口中使用测试点击，验证命令权限、取消、关闭来源窗口和单次确认。系统浏览器交接由本机记录器代替，测试不打开真实网页。
 - [Windows 原生联测](../../install/packaging/windows/README.md)需要同架构的 Node、WebView2 和 7-Zip。将 NSIS 安装器路径传给 `--package`，只提取核对过的文件，不执行系统安装。
 - 启动失败时，窗口只显示当前模式需要的说明。本机模式列出目录检查和 `ruddan doctor`，远程模式说明如何填写 `--url`。提示页只包含本地文本和样式，不显示原始地址、日志或命令行参数。验收使用一个不可用的临时安装目录和一个无效地址，分别检查可见提示和原始数据。
 - TypeScript 覆盖启动计划、端口、来源、已有目录的检查与首次安装。Rust 测试直接执行原生入口的地址解析、导航判定和导出规则。两组规则测试不需要准备内置服务资源。

@@ -1,5 +1,6 @@
 //! FR-RMT-02、FR-RMT-14、FR-SEC-06。独立进程中的真实隐藏 WebView，仅由 verify-webview.mjs 启动。
 mod chooser;
+mod links;
 
 use marina_desktop_lib::{build_startup_notice, build_window, start};
 use std::{fs, path::PathBuf, time::Duration};
@@ -51,6 +52,10 @@ fn main() {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Prohibited);
             let handle = app.handle().clone();
+            if std::env::var_os("MARINA_DESKTOP_TEST_LINKS").is_some() {
+                links::exercise(&handle, &args)?;
+                return Ok(());
+            }
             if let Ok(step) = std::env::var("MARINA_DESKTOP_TEST_CONNECT") {
                 chooser::exercise(&handle, &args, step)?;
                 return Ok(());

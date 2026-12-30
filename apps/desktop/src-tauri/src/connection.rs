@@ -1,4 +1,5 @@
 //! The service WebViews never host this page. Only the native menu and startup can open it.
+use super::links;
 use super::startup::{self, Choice};
 use super::{named_window, start_selected, Builder, Startup};
 use serde::{Deserialize, Serialize};
@@ -104,16 +105,20 @@ pub fn check_startup_choice(app: &AppHandle, args: &[String], expected: &str) {
     assert_eq!(actual, expected);
 }
 
-fn bundled_page(url: &tauri::Url) -> bool {
+pub(super) fn trusted_document(url: &tauri::Url, path: &str) -> bool {
     matches!(
         (url.scheme(), url.host_str()),
         ("tauri", Some("localhost")) | ("http" | "https", Some("tauri.localhost"))
-    ) && url.path() == "/connect.html"
+    ) && url.path() == path
         && url.port().is_none()
         && url.username().is_empty()
         && url.password().is_none()
         && url.query().is_none()
         && url.fragment().is_none()
+}
+
+fn bundled_page(url: &tauri::Url) -> bool {
+    trusted_document(url, "/connect.html")
 }
 
 fn check_caller(window: &WebviewWindow) -> Result<(), &'static str> {
@@ -287,9 +292,12 @@ pub(super) fn show(app: &AppHandle) -> tauri::Result<()> {
 pub fn desktop_builder() -> tauri::Builder<Wry> {
     tauri::Builder::default()
         .manage(Connections::default())
+        .manage(links::Previews::default())
         .invoke_handler(tauri::generate_handler![
             connection_settings,
-            apply_connection
+            apply_connection,
+            links::link_details,
+            links::resolve_link
         ])
         .menu(|app| {
             let menu = Menu::default(app)?;
@@ -318,6 +326,7 @@ pub fn desktop_builder() -> tauri::Builder<Wry> {
         })
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) {
+                links::closed(window.app_handle(), window.label());
                 let state = window.state::<Connections>();
                 if let Ok(mut sessions) = state.sessions.lock() {
                     sessions.remove(window.label());

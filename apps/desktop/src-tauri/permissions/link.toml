@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "review-web-link"
+description = "Only the local confirmation page can read and confirm the exact pending link."
+commands.allow = ["link_details", "resolve_link"]

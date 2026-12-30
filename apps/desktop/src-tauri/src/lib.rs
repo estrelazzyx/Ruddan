@@ -11,6 +11,7 @@
 
 mod connection;
 mod downloads;
+mod links;
 mod startup;
 
 pub use connection::desktop_builder;
@@ -277,12 +278,17 @@ fn named_window<'a>(
         .map(|_| gtk_exports::Interceptor::default());
     #[cfg(target_os = "linux")]
     let gate = exports.clone();
+    let link_requests = links::Listener::new(app, label, &origin);
     let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::External(startup.url))
+        .initialization_script(links::click_listener())
         .initialization_script(capability)
         .title(session.title())
         .inner_size(1280.0, 820.0)
         .min_inner_size(380.0, 560.0)
         .on_navigation(move |target| {
+            if link_requests.intercept(target) {
+                return false;
+            }
             #[cfg(target_os = "linux")]
             if gate
                 .as_ref()

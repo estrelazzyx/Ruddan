@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Ruddan · 打开网页</title>
+  <link rel="stylesheet" href="connect.css">
+  <link rel="stylesheet" href="link.css">
+  <script defer src="link.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand"><span aria-hidden="true"></span>Ruddan</div>
+      <button type="button" id="language" lang="en">English</button>
+    </header>
+    <h1 data-en="Open in your browser?">用系统浏览器打开？</h1>
+    <p id="from"><span data-en="From">来源</span> <bdi dir="ltr" id="source">…</bdi></p>
+    <section id="destination" aria-live="polite">
+      <div class="origin">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18"/></svg>
+        <bdi id="host" dir="ltr">…</bdi>
+      </div>
+      <textarea id="address" dir="ltr" rows="2" readonly aria-label="完整网址"></textarea>
+    </section>
+    <p id="hint" data-en="Check the address before opening. Your conversation stays here.">请核对网址，确认后会保留当前对话。</p>
+    <div class="footer">
+      <p id="status" role="status"></p>
+      <div class="actions">
+        <button type="button" id="copy" disabled data-en="Copy link">复制链接</button>
+        <button type="button" id="cancel" autofocus data-en="Cancel">取消</button>
+        <button type="button" id="open" disabled data-en="Open">打开</button>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

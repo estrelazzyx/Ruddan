@@ -142,6 +142,13 @@ try {
   const status = JSON.parse(cli('env', 'status', '--json'));
   assert.ok(status.ok && status.data.environmentId);
   console.log('本机嵌入启动、导出 ' + Buffer.byteLength(snapshot) + ' B、预览比对、关闭后 CLI 复用通过');
+  const links = user('网页链接');
+  links.env.MARINA_DESKTOP_TEST_LINKS = '1';
+  links.run(native, ['--url', url]);
+  assert.equal(read(join(links.dir, 'browser-events')), url + '/docs/setup?section=git#pr\n');
+  assert.ok(!existsSync(links.home) && !existsSync(join(links.dir, 'data')));
+  console.log('链接核对、取消、来源隔离和单次交接通过，系统浏览器由临时记录器替代');
+
   const chooser = user('启动与连接');
   const preference = join(chooser.dir, 'config', 'startup.json');
   const exercise = (step, saved) => {

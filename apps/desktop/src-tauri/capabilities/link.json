@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "review-link",
+  "description": "仅内置的链接确认窗口可以核对来自当前主机的单条网页链接。",
+  "local": true,
+  "windows": ["link-preview-*"],
+  "permissions": ["review-web-link"]
+}
