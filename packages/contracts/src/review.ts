@@ -97,7 +97,9 @@ export interface PrComment {
 
 export interface PrWatchStatus {
   state: 'off' | 'watching' | 'paused';
-  reason: 'limit' | 'read' | 'send' | 'mode' | null;
+  reason: 'limit' | 'read' | 'send' | 'mode' | 'parent' | null;
+  /** 子任务的 PR 留在原处，确认后只唤醒主对话。只对本机开放。 */
+  wakeParent?: { threadId: string; title: string; available: boolean };
   maxWakes: number;
   maxFailures: number;
   failures: number;

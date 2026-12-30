@@ -129,6 +129,7 @@ function Review({ threadId }: { threadId: string }) {
       </div>
       <ReviewRisks pkg={data.pkg} />
       {data.pkg.pr && <PrStatus key={data.pkg.pr.snapshot?.id ?? data.pkg.pr.url} pr={data.pkg.pr} threadId={threadId}
+        delegated={!!thread?.delegatedFrom}
         preselectSquash={data.preselectSquash === true} head={data.head} verified={data.pkg.evidence.status === 'passed' && data.pkg.evidence.checks.length > 0 &&
           data.pkg.evidence.checks.every(check => check.status === 'passed') && !!data.pkg.verification?.approved &&
           !!data.pkg.verification.canRun && !data.pkg.verification.running} reload={review.reload} disabled={disabled} local={!!data.remotes}

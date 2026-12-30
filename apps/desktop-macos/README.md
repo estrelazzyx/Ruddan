@@ -10,14 +10,16 @@
 
 ## 构建与运行
 
+需要自带本机服务的桌面应用时，请按[仓库构建说明](../../BUILD.md)运行 `npm run build:all`，打开平台目录中的 `Ruddan.dmg`。本页的 Swift 客户端用于连接已有服务。下列命令从仓库根目录执行。
+
 ```sh
-sh marina/apps/desktop-macos/build.sh          # 产出 marina/apps/desktop-macos/build/Ruddan.app
-open marina/apps/desktop-macos/build/Ruddan.app
+sh apps/desktop-macos/build.sh
+open apps/desktop-macos/build/Ruddan.app
 ```
 
 只需要 Xcode 命令行工具和 macOS SDK。脚本使用临时签名，对外分发时要用发布证书重签。
 
-可以把输出的 `.app` 绝对路径传给脚本。构建在同级临时目录内完成，确认签名有效后再原子替换原来的 Swift 应用。编译或签名失败会保留原应用。遇到符号链接、其他应用或普通目录时，脚本会停止。用 `sh marina/apps/desktop-macos/Tests/build.sh` 在独立临时目录里验证这些情况。
+可以把输出的 `.app` 绝对路径传给脚本。构建在同级临时目录内完成，确认签名有效后再原子替换原来的 Swift 应用。编译或签名失败会保留原应用。遇到符号链接、其他应用或普通目录时，脚本会停止。用 `sh apps/desktop-macos/Tests/build.sh` 在独立临时目录里验证这些情况。
 
 启动参数：
 
@@ -79,7 +81,7 @@ await window.webkit.messageHandlers.marina.postMessage({
 
 ### 验证消息通道
 
-在 `marina/` 目录运行 `sh apps/desktop-macos/Tests/run-notifications.sh`。测试使用隐藏的 WebKit 窗口和模拟权限响应，核对消息来源、授权查询、横幅字段和点击跳转。导出测试模拟保存面板，核对临时 JSON 文件字节及取消和失败响应。测试程序不包含系统通知发送器。
+在仓库根目录运行 `sh apps/desktop-macos/Tests/run-notifications.sh`。测试使用隐藏的 WebKit 窗口和模拟权限响应，核对消息来源、授权查询、横幅字段和点击跳转。导出测试模拟保存面板，核对临时 JSON 文件字节及取消和失败响应。测试程序不包含系统通知发送器。
 
 构建网页后运行 `node apps/desktop-macos/Tests/usage-data.mjs` 可从真实设置页面和诊断页测试导出。脚本只连接临时回环主机，使用隐藏 WebKit 和临时文件模拟用户选择保存位置。核对使用数据默认关闭、只选版本、文件与预览逐字相同、撤销后清除，以及诊断包独立保存与默认路径脱敏。可用 `--dist` 指定单独的网页构建目录。
 

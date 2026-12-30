@@ -546,7 +546,7 @@ export interface RpcMethods extends WorkspaceFileMethods, DelegationMethods, Rac
   'git.commit': { params: { threadId: string; message: string; expectedHash: string }; result: { commitSha: string } };
   'git.prWatch': {
     params: { threadId: string; url: string; action: 'status' | 'stop' }
-      | { threadId: string; url: string; action: 'start'; snapshotId: string; maxWakes: number; maxFailures: number };
+      | { threadId: string; url: string; action: 'start'; snapshotId: string; maxWakes: number; maxFailures: number; wakeThreadId?: string };
     result: PrWatchStatus;
   };
   'git.previewSquash': { params: { threadId: string; snapshotId: string; expectedHead: string };

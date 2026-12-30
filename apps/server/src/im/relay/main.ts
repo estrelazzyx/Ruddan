@@ -4,8 +4,9 @@ import { randomBytes } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { platformConfigFields } from '@marina/im-gateway/config';
 import { homedir } from 'node:os';
-import { config, managedConfig, pendingBinding } from './local-config.ts';
-import { promptBinding, SetupCancelled } from './wizard.ts';
+import { config, managedConfig, pendingBinding, saveSuggestions } from './local-config.ts';
+import { manage } from './manage.ts';
+import { promptBinding, SetupCancelled, withPrompt } from './wizard.ts';
 import { uuid } from './protocol.ts';
 import { listenReceiver } from './transport.ts';
 
@@ -13,6 +14,7 @@ function usage() {
   const app=process.argv[1]?.endsWith('.mjs')?'ruddan-receiver.mjs':'apps/server/src/im/relay/main.ts';
   console.error('node '+app+'                     首次接入或启动已有收件机');
   console.error('node '+app+' --setup             添加另一个机器人');
+  console.error('node '+app+' --manage            查看配置、添加机器人或设置离线备选');
   console.error('node '+app+' --check             检查已接入的机器人');
   console.error('node '+app+' --init <平台> <绑定ID> <新配置.json>');
   console.error('node '+app+' [--check] <私有配置.json>');
@@ -46,12 +48,13 @@ async function main() {
   }
   const check=args[0]==='--check';
   const filename=args[check?1:0];
-  if (args.length>(check?2:1) || (filename?.startsWith('-') && (check || filename!=='--setup'))) {
+  const setup=!check && (filename==='--setup' || filename==='--manage');
+  if (args.length>(check?2:1) || (filename?.startsWith('-') && !setup)) {
     usage();
     process.exitCode=2;
     return;
   }
-  const path=filename && filename!=='--setup' ? resolve(filename) : undefined;
+  const path=filename && !setup ? resolve(filename) : undefined;
   const directory=join(path?dirname(path):homedir(),'.ruddan-receiver');
   const {bindings,port}=path ? config(path) : managedConfig(directory,process.env.RUDDAN_RECEIVER_PORT);
   if (check) {
@@ -63,7 +66,16 @@ async function main() {
     console.log('配置格式通过，共 '+bindings.length+' 个绑定。未联网或启动服务。');
     return;
   }
-  const draft=!path && (!bindings.length || filename==='--setup') ? await promptBinding(bindings) : undefined;
+  if (filename==='--manage') {
+    const result=await withPrompt(io=>manage(io,bindings));
+    if (result==='quit') {console.log('未更改配置。');return;}
+    if (result!=='add') {
+      saveSuggestions(directory,bindings,result);
+      console.log('已保存备选。请重新启动收件机使配置生效。');
+      return;
+    }
+  }
+  const draft=!path && (!bindings.length || setup) ? await promptBinding(bindings) : undefined;
   const beforeRegister=draft ? pendingBinding(directory,port,draft,console.log) : undefined;
   if (draft) bindings.push(draft);
   mkdirSync(directory,{mode:0o700,recursive:true});

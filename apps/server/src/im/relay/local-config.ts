@@ -4,19 +4,24 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { routesOf, type ReceiverRoute } from './config.ts';
 import { uuid } from './protocol.ts';
+import { loadSuggestions, writeSuggestions, type Change } from './suggestions.ts';
 
-export function config(path:string) {
+function readPrivate(path:string) {
   const fd=openSync(path,constants.O_RDONLY|(constants.O_NOFOLLOW??0));
   try {
     const stat=fstatSync(fd);
     if (!stat.isFile() || stat.size>1_048_576 || process.platform!=='win32' && (stat.mode&0o077)) {
       throw new Error('配置文件需仅本人可读写。');
     }
-    const input=JSON.parse(readFileSync(fd,'utf8'));
-    const bindings=[...routesOf(input.bindings).values()];
-    if (!Number.isInteger(input.port) || input.port<1024 || input.port>65535) throw new Error('端口不正确。');
-    return {bindings,port:Number(input.port)};
+    return JSON.parse(readFileSync(fd,'utf8'));
   } finally {closeSync(fd);}
+}
+
+export function config(path:string) {
+  const input=readPrivate(path);
+  const bindings=[...routesOf(input.bindings).values()];
+  if (!Number.isInteger(input.port) || input.port<1024 || input.port>65535) throw new Error('端口不正确。');
+  return {bindings,port:Number(input.port)};
 }
 
 function privateDirectory(directory:string,create:boolean) {
@@ -45,7 +50,10 @@ export function managedConfig(directory:string,override?:string) {
       port=data.port;
       bindings.push(data.bindings[0]);
     }
-    if (bindings.length) routesOf(bindings);
+    if (bindings.length) {
+      loadSuggestions(folder,bindings,readPrivate);
+      routesOf(bindings);
+    }
   }
   if (override!==undefined) {
     const value=Number(override);
@@ -55,6 +63,12 @@ export function managedConfig(directory:string,override?:string) {
     port=value;
   }
   return {bindings,port:port??47910};
+}
+
+export function saveSuggestions(directory:string,bindings:ReceiverRoute[],change:Change) {
+  const folder=join(directory,'bindings');
+  if (!privateDirectory(directory,false) || !privateDirectory(folder,false)) throw new Error('配置目录不可用。');
+  writeSuggestions(folder,bindings,change,()=>managedConfig(directory).bindings);
 }
 
 /** 等到主机确认并通过首次正式握手才保存。错填、检查和取消均不留下待修复的凭据文件。 */

@@ -13,6 +13,10 @@
 
 ## 构建嵌入服务的应用包
 
+推荐按[构建指南](../../BUILD.md)在仓库根目录运行 `npm ci` 和 `npm run build:all`。产物在 `dist/<系统>-<架构>/`。macOS 可打开 `Ruddan.dmg`，把应用拖到「应用程序」，也可解压 `Ruddan.app.zip`。Windows 使用 `Ruddan-setup.exe`，Debian 系使用 `Ruddan.deb`。正式发布前需分别核对签名和平台兼容性。
+
+### 单独构建桌面组件
+
 需要 Node.js 24、Go、[Rust](https://rust-lang.org/tools/install/) 以及相应平台的 [Tauri 系统依赖](https://v2.tauri.app/start/prerequisites/)。已锁定的依赖需要 Rust 1.97 或更高版本。Windows 使用 [x64 或 ARM64 的单文件和当前用户 NSIS 构建流程](../../install/packaging/windows/README.md)，对应的程序名为 `ruddan.exe`。macOS 和 Linux 开发者从仓库根目录执行下列命令。使用对应平台的原生 Node 发行版。
 
 ~~~sh

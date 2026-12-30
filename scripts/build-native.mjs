@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { buildSingle } from '../install/packaging/single/build.mjs';
+import { createMacImage } from './mac-image.mjs';
 
 const { values } = parseArgs({ options: { standalone: { type: 'boolean' } } });
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -44,6 +45,7 @@ function buildDesktop(engine, stage) {
   if (mac) {
     const app = join(artifacts, 'macos/Ruddan.app');
     zipApp(app, join(stage, 'Ruddan.app.zip'));
+    createMacImage(app, join(stage, 'Ruddan.dmg'));
     const swift = join(stage, 'Ruddan.app');
     command('sh', ['apps/desktop-macos/build.sh', swift]);
     zipApp(swift, join(stage, 'Ruddan-WebKit.app.zip'));

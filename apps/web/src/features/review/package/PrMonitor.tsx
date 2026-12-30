@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Badge, Button } from '@marina/ui';
 import { useLocale } from '../../../lib/i18n/index.ts';
+import { Link } from '../../../lib/router.ts';
 import { useTransport } from '../../../app/transport.tsx';
 import type { PrWatchStatus, PullRequest } from '../../../lib/transport.ts';
 import { toTransportError } from '../../threads/shared/hooks.ts';
 
-export function PrMonitor({ threadId, pr, reload, disabled }: {
-  threadId: string; pr: PullRequest; reload: () => void; disabled: boolean;
+export function PrMonitor({ threadId, pr, reload, disabled, delegated }: {
+  threadId: string; delegated: boolean; pr: PullRequest; reload: () => void; disabled: boolean;
 }) {
   const en = useLocale() === 'en';
   const transport = useTransport();
@@ -35,13 +36,16 @@ export function PrMonitor({ threadId, pr, reload, disabled }: {
     return () => { ++version.current; clearInterval(timer); };
   }, [threadId, url, transport, busy]);
 
+  const parent = status?.wakeParent;
+  const blocked = parent ? !parent.available : delegated;
   async function change(action: 'stop' | 'start') {
-    if (busy || !snapshotId) return;
+    if (busy || !snapshotId || (action === 'start' && blocked)) return;
     wait(true);
     fail('');
     try {
       const result = await transport.call('git.prWatch', action === 'stop'
-        ? { threadId, url, action } : { threadId, url, action, snapshotId, maxWakes: wakes, maxFailures: failures });
+        ? { threadId, url, action } : { threadId, url, action, snapshotId, maxWakes: wakes, maxFailures: failures,
+          ...(parent && { wakeThreadId: parent.threadId }) });
       set(result);
     } catch (e) { fail(toTransportError(e).message); }
     finally { wait(false); }
@@ -49,13 +53,26 @@ export function PrMonitor({ threadId, pr, reload, disabled }: {
   const reason = status?.reason && ({
     read: en ? 'Repeated read failures' : '连续读取失败',
     limit: en ? 'Hourly limit reached' : '唤醒次数达到上限',
+    parent: en ? 'Confirm the parent chat to resume' : '请重新确认接收通知的主对话',
     mode: en ? 'Supervised mode required' : '请切回监督模式',
     send: en ? 'Delivery failed' : '消息未送达',
   })[status.reason];
   const stale = status && status.snapshotId !== snapshotId;
   const active = status?.state === 'watching';
   const valid = [wakes, failures].every(v => Number.isInteger(v) && v >= 1 && v <= 60);
-  return <div>
+  return <div data-pr-watch={status?.state}>
+    {parent && <p className="m-form__hint" data-watch-parent="">
+      {en ? 'Only the parent chat can be woken by this PR. ' : '此 PR 的变化只会唤醒主对话。'}
+      <Link to={'/threads/' + encodeURIComponent(parent.threadId)}>
+        <bdi>{parent.title || (en ? 'Parent chat' : '主对话')}</bdi>
+      </Link>
+      {blocked && (en ? ' Open it in supervised mode with structured output to enable monitoring.'
+        : ' 请确认主对话未归档，使用监督模式并支持结构化输出。')}
+    </p>}
+    {status && !parent && delegated && <p className="m-form__hint">
+      {en ? 'This host could not confirm the parent chat. Monitoring is unavailable here.'
+        : '主机无法确认接收通知的主对话，暂时不能开启监视。'}
+    </p>}
     {error && <div role="alert" className="m-review__notice">{error}</div>}
     {status && <div className="m-review__bar">
       {status.state !== 'off' && <>
@@ -63,17 +80,21 @@ export function PrMonitor({ threadId, pr, reload, disabled }: {
         <small>{reason} {en ? 'Wakes this hour' : '近一小时唤醒'} {status.wakes}/{status.maxWakes} · {en ? 'Read failures' : '连续读取失败'} {status.failures}/{status.maxFailures}</small>
         {status.lastPoll && <small>{en ? 'Last poll' : '上次轮询'} {new Date(status.lastPoll).toLocaleTimeString()}</small>}
         {status.pending && <small>{en ? 'Pending changes' : '有变化待处理'}</small>}
-        <Button size="sm" disabled={busy} onClick={() => void change('stop')}>{en ? 'Stop watching' : '停止监视'}</Button>
+        <Button size="sm" data-watch-stop="" disabled={busy} onClick={() => void change('stop')}>{en ? 'Stop watching' : '停止监视'}</Button>
       </>}
       {stale && <Button size="sm" disabled={disabled} onClick={reload}>{en ? 'Load updated PR' : '查看最新 PR'}</Button>}
-      {!active && !stale && <details>
-        <summary>{status.state === 'off' ? (en ? 'Watch PR' : '自动监视 PR') : (en ? 'Reset watch' : '重置监视')}</summary>
-        <p>{en ? 'Checks every minute in supervised mode. Automatic messages may incur model costs. Sends a summary when checks fail, required checks pass, a review arrives, conflicts appear or the PR joins a merge queue. Comments alone do not wake the agent. Reset uses this snapshot as a new baseline and clears limits.' :
-          '监督模式下每分钟检查一次，自动唤醒可能产生模型费用。检查失败、必需检查通过、新评审、出现冲突或进入合并队列时，自动发送摘要。普通评论不会唤醒智能体。重置会以当前快照为起点并清零计数。'}</p>
+      {!active && !stale && !blocked && <details>
+        <summary data-watch-options="">{parent ? (en ? 'Watch from parent chat' : '由主对话监视 PR') : status.state === 'off' ? (en ? 'Watch PR' : '自动监视 PR') : (en ? 'Reset watch' : '重置监视')}</summary>
+        <p>{en ? 'Checks every minute in supervised mode. Failed checks, required checks passing, reviews, conflicts or entering the merge queue can wake the agent and incur costs. Comments alone do not.' :
+          '监督模式下每分钟检查一次。检查失败、必需检查通过、新评审、冲突或进入合并队列会唤醒智能体，可能产生费用。普通评论不触发。'}
+          {status.state === 'paused' && (en ? ' Reset uses the current snapshot and clears the counters.' : '重置会以当前快照为起点并清零计数。')}
+        </p>
         <div className="m-review__bar">
           <label>{en ? 'Wakes per hour' : '每小时最多唤醒'} <input type="number" min="1" max="60" value={wakes || ''} onChange={e => setWakes(Number(e.target.value))} /></label>
           <label>{en ? 'Pause after failed reads' : '连续读取失败几次后暂停'} <input type="number" min="1" max="60" value={failures || ''} onChange={e => setFailures(Number(e.target.value))} /></label>
-          <Button size="sm" variant="primary" disabled={!valid || busy || disabled} onClick={() => void change('start')}>{en ? 'Start watching' : '开启监视'}</Button>
+          <Button size="sm" variant="primary" data-watch-start="" disabled={!valid || busy || disabled} onClick={() => void change('start')}>
+            {parent ? (en ? 'Confirm parent monitoring' : '确认由主对话监视') : (en ? 'Start watching' : '开启监视')}
+          </Button>
         </div>
       </details>}
     </div>}

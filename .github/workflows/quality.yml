@@ -41,6 +41,7 @@ jobs:
           node --test evals/providers/profile-browser.mjs
           node --test evals/providers/agent-journey.mjs
           node --test evals/providers/delegation-workspace.mjs
+          node --test evals/providers/delegation-pr-watch.mjs
           node --test evals/providers/restore-browser.mjs
           node --test evals/providers/switch-browser.mjs
           node --test evals/providers/model-browser.mjs

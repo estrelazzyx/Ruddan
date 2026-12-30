@@ -20,8 +20,8 @@ function Check({ status, en }: { status: keyof typeof labels; en: boolean }) {
   return <Badge tone={tone as Tone}>{en ? english : cn}</Badge>;
 }
 
-export function PrStatus({ pr, threadId, head, verified, reload, disabled, local, agent, preselectSquash }: {
-  preselectSquash: boolean;
+export function PrStatus({ pr, threadId, head, verified, reload, disabled, local, agent, delegated, preselectSquash }: {
+  preselectSquash: boolean; delegated: boolean;
   pr: PullRequest; threadId: string; head: string | null; verified: boolean; reload: () => void; disabled: boolean; local: boolean; agent: boolean;
 }) {
   const en = useLocale() === 'en';
@@ -123,8 +123,8 @@ export function PrStatus({ pr, threadId, head, verified, reload, disabled, local
     </div>
     {error && !preview && <div className="m-review__notice" role="alert">{error}</div>}
     {!snap && <small>{en ? 'Checks, comments and conflicts have not been fetched.' : '尚未同步检查、评论和冲突状态。'}</small>}
-    {snap && pr.state === 'open' && local && agent && transport.supports('git.prWatch') &&
-      <PrMonitor threadId={threadId} pr={pr} disabled={disabled} reload={reload} />}
+    {snap && pr.state === 'open' && local && (agent || delegated) && transport.supports('git.prWatch') &&
+      <PrMonitor threadId={threadId} pr={pr} delegated={delegated} disabled={disabled} reload={reload} />}
     {snap && <>
       <div className="m-review__bar">
         <Check status={pr.checks} en={en} />

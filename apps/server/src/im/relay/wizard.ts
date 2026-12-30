@@ -58,7 +58,7 @@ export async function askBinding(io:Prompt,previous:ReceiverRoute[]) {
 export class SetupCancelled extends Error {}
 
 /** 输出写到独立通道。readline 终端编辑、粘贴与退格均不回显，结束时恢复终端。 */
-export async function promptBinding(existing:ReceiverRoute[]) {
+export async function withPrompt<T>(action:(io:Prompt)=>Promise<T>) {
   if (!process.stdin.isTTY || !process.stdout.isTTY) throw new SetupCancelled('需要交互式终端。');
   const mute=new Writable({write(_chunk,_encoding,done){done();}});
   const line=createInterface({input:process.stdin,output:mute,terminal:true,historySize:0});
@@ -66,7 +66,7 @@ export async function promptBinding(existing:ReceiverRoute[]) {
   line.on('SIGINT',()=>stop.abort());
   line.on('close',()=>stop.abort());
   try {
-    return await askBinding({
+    return await action({
       show:message=>console.log(message),
       ask:async title=>{
         process.stdout.write(title+'  ');
@@ -76,6 +76,10 @@ export async function promptBinding(existing:ReceiverRoute[]) {
         } catch { throw new SetupCancelled('已取消填写，当前机器人未保存。'); }
         finally {process.stdout.write('\n');}
       },
-    },existing);
+    });
   } finally { line.close();mute.end(); }
+}
+
+export function promptBinding(existing:ReceiverRoute[]) {
+  return withPrompt(io=>askBinding(io,existing));
 }

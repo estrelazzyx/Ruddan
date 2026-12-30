@@ -1,5 +1,7 @@
 // DP-11、FR-ORG-01/03/10/11。经正式命令入口只访问临时回环服务。
 import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { it, type TestContext } from 'node:test';
 import { type DelegationTask } from '@marina/contracts';
@@ -39,7 +41,7 @@ async function fixture(t: TestContext, efforts: string[] = []) {
     await waitFor(() => row().state === value, value);
     return row();
   };
-  return { host, id, parent, cli, state, row, restart, invoke };
+  return { host, id, parent, cli, state, row, restart, invoke, env };
 }
 
 const current = (task: DelegationTask) => [task.taskId.slice(0, 15), '--attempt', String(task.attempts.at(-1)!.n)];
@@ -177,4 +179,38 @@ it('FR-ORG-01/02 · CLI 同名任务的强度、父子记录及重试回执按�
   await cli(2, 'retry', parent, ...current(first), '--effort', 'low');
   await cli(1, ...args.slice(0, -1), 'max');
   assert.equal((await cli(0, 'list', parent)).data.tasks.length, 2);
+});
+
+it('DP-11 · 按 CLI 指引核对安装、批准、重启、继续原尝试，重复回执不重装', async t=>{
+  const {host,id,parent,cli,state,invoke,restart,env}=await fixture(t);
+  const install=[process.execPath,'-e',"require('node:fs').appendFileSync('done.txt','installed')"];
+  writeFileSync(join(host.repo,'marina.json'),JSON.stringify({install}));
+  await cli(0,'create',parent,'生成说明','--agent','codex','--worktree','new');
+  const task=await state('waiting');
+  const child=task.childThreadId!;
+  const summary=async()=> (await invoke(['list',parent],false)).lines.join('\n');
+  const workspace=async (...args:string[])=>{
+    const lines:string[]=[];
+    const code=await run(['workspace',...args,'--json'],{out:row=>lines.push(row),err:row=>assert.fail(row)},env());
+    assert.equal(code,0,lines.join('\n'));
+    return JSON.parse(lines[0]!).data;
+  };
+  const hold=await summary();
+  assert.ok(hold.includes('ruddan workspace install-info '+child));
+  assert.ok(hold.includes('ruddan delegate retry '+id+' '+task.taskId+' --attempt 1'));
+  const info=await workspace('install-info',child);
+  assert.deepEqual(info.command,install);
+  assert.equal(info.state,'pending-approval');
+  await workspace('approve-install',child,'--expected-version',info.version);
+  await restart();
+  assert.match(await summary(),/待继续/);
+  assert.equal(host.codex.sessions.length,0);
+  const again=['retry',parent,...current(task),'--idempotency-key',randomUUID()];
+  await cli(0,...again);
+  const done=await state('completed');
+  await cli(0,...again);
+  assert.deepEqual(done.attempts.map(a=>a.id),task.attempts.map(a=>a.id));
+  assert.equal(readFileSync(join(info.cwd,'done.txt'),'utf8'),'installed');
+  assert.equal(host.codex.sessions.length,1);
+  assert.deepEqual(host.codex.sessions[0]?.received,['write:生成说明']);
 });

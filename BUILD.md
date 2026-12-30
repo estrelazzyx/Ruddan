@@ -46,7 +46,7 @@ node ruddan.mjs
 
 | 构建机 | 准备 | 完整构建的桌面产物 |
 | --- | --- | --- |
-| macOS | Xcode 命令行工具，包含 Swift、macOS SDK 和签名工具 | `Ruddan.app.zip` 含本机服务，`Ruddan-WebKit.app.zip` 用于连接已有服务 |
+| macOS | Xcode 命令行工具，包含 Swift、macOS SDK 和签名工具 | `Ruddan.dmg` 和 `Ruddan.app.zip` 含本机服务，`Ruddan-WebKit.app.zip` 用于连接已有服务 |
 | Linux | WebKitGTK 4.1、GTK、librsvg、OpenSSL 和 Debian 打包工具 | `Ruddan.deb` |
 | Windows x64 或 ARM64 | 官方 Node.js 24.24.0、匹配架构的 MSVC、Windows SDK、WebView2 | `Ruddan-setup.exe` |
 
@@ -54,6 +54,8 @@ node ruddan.mjs
 npm ci
 npm run build:all
 ```
+
+macOS 安装时打开 `Ruddan.dmg`，将 Ruddan 拖到「应用程序」。`Ruddan.app.zip` 内是同一个签名应用。需要传给别人时，请同时提供该平台的 `SHA256SUMS`，并注明是否已完成发行签名及公证。
 
 一次构建只面向当前主机的系统和架构。请根据交付目标分别在相应平台构建和验收。完整构建会先完成 Node 运行包。若没有原生工具链，可以先使用该运行包。独立程序在目标平台无需预装 Node.js，使用真实智能体仍需用户自行安装并登录相应程序。
 
