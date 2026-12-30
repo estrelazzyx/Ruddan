@@ -113,10 +113,27 @@ async function mobile(page, width, en) {
   await page.click(group + ' > button:first-child');
   await page.back();
   await page.wait(() => !document.querySelector('.m-project-drawer[open]'), '退出目录');
-  await page.evaluate(usePanel => { location.hash = usePanel ? '#/settings?panel=sidebar' : '#/settings?section=sidebar'; }, en);
+  await page.evaluate(usePanel => {
+    if (!usePanel) {
+      // 标题已经出现、分区的下一帧定位尚未执行时，用户已开始搜索。
+      const observer = new MutationObserver(() => {
+        const search = document.querySelector('[data-find-settings]');
+        if (!search || !document.querySelector('[data-section=sidebar]')) return;
+        observer.disconnect();
+        search.focus();
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
+    location.hash = usePanel ? '#/settings?panel=sidebar' : '#/settings?section=sidebar';
+  }, en);
   await page.visible(settings + ' h2');
   await page.visible(config);
   await order(page, [alpha, bridge, long], config + ' strong');
+  if (!en) {
+    await page.wait(() => location.hash === '#/settings?panel=sidebar', '仅消费一次分区定位');
+    assert.equal(await page.evaluate(() => document.activeElement?.matches('[data-find-settings]')), true,
+      '异步加载完成不能抢走设置搜索框的焦点');
+  }
   await page.fill('[data-find-settings]', en ? 'Project order' : '项目排序');
   await page.click('[data-go-setting$="setting=sidebarOrder"]');
   await page.wait(() => document.activeElement?.closest('[data-setting]')?.dataset.setting === 'sidebarOrder', '手机查找项目排序');

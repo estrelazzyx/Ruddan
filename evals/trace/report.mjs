@@ -1,17 +1,8 @@
 #!/usr/bin/env node
-/**
- * 需求覆盖报告：哪些需求已经有测试提到、哪些只有代码提到、哪些完全没人碰。
- *
- *   node marina/evals/trace/report.mjs              # 报告，P0 的缺口排最前面
- *   node marina/evals/trace/report.mjs --brief      # 只看统计表
- *   node marina/evals/trace/report.mjs --only P0    # 只看某一档优先级
- *   node marina/evals/trace/report.mjs --json       # 机器可读
- *   node marina/evals/trace/report.mjs --doc <需求文档> --root <代码根目录>
- *
- * 只读。判定依据是需求编号有没有出现在测试文件或源码里，所以它回答的是“有人提到过吗”，
- * 不是“做对了吗”——那要靠评审（见 evals/conformance）。
- */
-import { readFileSync } from 'node:fs';
+// 在仓库根目录运行 node evals/trace/report.mjs --help 查看用法。
+// 统计需求编号在测试和实现里的引用。实际完成度还需核对行为与验收结果。
+import { readFileSync, statSync } from 'node:fs';
+import { parseArgs } from 'node:util';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { STATUS, classify, countBy, scanTree } from './extract.mjs';
@@ -97,18 +88,47 @@ export function formatReport(result, brief = false) {
   return out.join('\n');
 }
 
+const usage = '用法  node evals/trace/report.mjs --doc 需求.md [--root 代码目录] [--only P0|P1|P2|P3] [--brief] [--json]';
+
 function main(argv) {
-  const doc = argv.includes('--doc') ? resolve(argv[argv.indexOf('--doc') + 1] ?? DEFAULT_DOC) : DEFAULT_DOC;
-  const root = argv.includes('--root') ? resolve(argv[argv.indexOf('--root') + 1] ?? DEFAULT_ROOT) : DEFAULT_ROOT;
-  const only = argv.includes('--only') ? (argv[argv.indexOf('--only') + 1] ?? '') : '';
-  const result = build(doc, root, only);
-  if (argv.includes('--json')) {
+  const { values } = parseArgs({ args: argv, options: {
+    help: { type: 'boolean', short: 'h' },
+    doc: { type: 'string', default: DEFAULT_DOC },
+    root: { type: 'string', default: DEFAULT_ROOT },
+    only: { type: 'string' },
+    brief: { type: 'boolean' },
+    json: { type: 'boolean' },
+  } });
+  if (values.help) {
+    console.log(usage);
+    console.log('默认扫描当前仓库，读取仓库上一级目录中的 02-需求文档.md。');
+    return;
+  }
+  if (values.only !== undefined && !PRIORITIES.includes(values.only)) {
+    throw new Error('--only 应为 P0、P1、P2 或 P3。');
+  }
+  const doc = resolve(values.doc);
+  const root = resolve(values.root);
+  if (!statSync(doc, { throwIfNoEntry: false })?.isFile()) {
+    throw new Error('请用 --doc 指定可读取的 Markdown 需求文档。未找到文件 ' + doc);
+  }
+  if (!values.root || !statSync(root, { throwIfNoEntry: false })?.isDirectory()) {
+    throw new Error('请用 --root 指定代码目录。未找到目录 ' + root);
+  }
+  const result = build(doc, root, values.only);
+  if (values.json) {
     console.log(JSON.stringify({ ...result, summary: summarize(result) }, null, 2));
   } else {
-    console.log(formatReport(result, argv.includes('--brief')));
+    console.log(formatReport(result, values.brief));
   }
 }
 
 if (import.meta.main) {
-  main(process.argv.slice(2));
+  try {
+    main(process.argv.slice(2));
+  } catch (error) {
+    console.error(error.message);
+    console.error(usage);
+    process.exitCode = 1;
+  }
 }

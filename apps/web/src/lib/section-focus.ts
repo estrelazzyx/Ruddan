@@ -8,6 +8,11 @@ export function sectionKey(section: string | null): string {
   return section ?? '';
 }
 
+// 异步分区加载时，用户可能已在顶部的搜索框中输入了新关键词。
+export function settingsSearchActive() {
+  return document.activeElement?.matches('[data-find-settings]') === true;
+}
+
 /** 仅定位。运行诊断、读取日志、导出等操作仍需用户明确触发。 */
 export function useSectionFocus<T extends HTMLElement>(section: string) {
   const { path, query } = useLocation();
@@ -19,8 +24,10 @@ export function useSectionFocus<T extends HTMLElement>(section: string) {
     // 等打开面板的 dialog 关闭、路由切换的滚动复位完成，再把焦点交给真实控件。
     const frame = requestAnimationFrame(() => {
       if (!element.isConnected || window.location.hash !== hash || document.querySelector('dialog[open]')) return;
-      element.focus({ preventScroll: true });
-      element.scrollIntoView({ block: element.matches('h2[data-section]') ? 'start' : 'center' });
+      if (!settingsSearchActive()) {
+        element.focus({ preventScroll: true });
+        element.scrollIntoView({ block: element.matches('h2[data-section]') ? 'start' : 'center' });
+      }
       const rest = new URLSearchParams(query);
       rest.delete('section');
       if (path === '/settings' || path === '/diagnostics') rest.set('panel', sectionKey(section));

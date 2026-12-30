@@ -1,20 +1,22 @@
 # 需求覆盖追踪（evals/trace）
 
-创建：2026-12-11，对话「质量与平台」的负责人。只读，不改任何文件。
+在仓库根目录运行下面的命令。工具只读取本地文件。将示例中的 `需求.md` 换成你的 Markdown 需求文档路径。
 
 ## 用法
 
 ```sh
-node marina/evals/trace/report.mjs              # 报告，P0 的缺口排最前面
-node marina/evals/trace/report.mjs --brief      # 只看统计表
-node marina/evals/trace/report.mjs --only P0    # 只看某一档优先级
-node marina/evals/trace/report.mjs --json       # 机器可读
-node --test marina/evals/trace/trace.test.mjs   # 工具自己的测试
+node evals/trace/report.mjs --doc 需求.md
+node evals/trace/report.mjs --doc 需求.md --brief
+node evals/trace/report.mjs --doc 需求.md --only P0 --json
+node evals/trace/report.mjs --help
+node --test evals/trace/trace.test.mjs
 ```
+
+默认扫描当前仓库。可用 `--root` 指定其他代码目录。不提供 `--doc` 时，工具尝试读取仓库上一级目录中的 `02-需求文档.md`。文档、代码目录或优先级有误时，命令会给出提示并返回非零退出码。
 
 ## 它回答什么
 
-“每条需求，有人提到过吗？”判定依据是需求编号有没有出现在源码里：
+“每条需求，有人提到过吗？”下表说明工具如何根据源码中的编号归类。
 
 | 状态 | 含义 |
 | --- | --- |
@@ -26,19 +28,19 @@ node --test marina/evals/trace/trace.test.mjs   # 工具自己的测试
 
 ## 解析什么
 
-- 功能需求：`| FR-模块-序号 | 优先级 | 需求正文 |`
+- 功能需求的表格格式为 `| FR-模块-序号 | 优先级 | 需求正文 |`。模块以大写字母开头，后续可以包括数字，例如 `FR-I18N-01`
 - 设计原则：`| DP-序号 | 名称 | 说明 |`。它们都不可违背，按 P0 对待。
 - 其他带编号的表（工作包 `WP`、扩展点 `X`、目标 `G`、用户故事 `US`）不是需求条目，不收。
 - 第 7 章的非功能需求表没有编号，收不进来。
 
-需求文档会被别的对话追加章节，所以解析是稳健的：认不出的行（比如缺优先级、缺正文）会单独列出来，不会悄悄吞掉；重复出现的编号只算第一次；代码里引用了、文档里却没有的编号也会单列（多半是写错了或已废弃）。
+工具会列出缺少优先级或正文的条目。重复编号只统计第一次出现的条目。源码中引用了文档里不存在的编号时，报告会单独列出，便于排查拼写错误或已废弃的编号。
 
 ## 让一条需求算作“测试提到”
 
-实现它的时候，在测试标题里写上编号：
+为具体行为编写测试时，可将对应编号放在标题中。
 
 ```ts
-test('FR-INS-01 一条命令安装：装完就有 marina 命令', () => { … });
+test('FR-INS-01 一条命令安装：装完就有 ruddan 命令', () => { … });
 ```
 
 测试文件包括 `*.test.*`、`test/` 与 `tests/` 下的文件，以及在 `evals/` 和 `install/packaging/` 中直接导入 `node:test` 的独立验收程序。
@@ -47,4 +49,4 @@ test('FR-INS-01 一条命令安装：装完就有 marina 命令', () => { … })
 
 ## 扫描范围
 
-扫描 `marina/` 下的 `.ts .tsx .js .mjs .cjs .swift .sh .go .rs` 文件，跳过依赖、隐藏目录、`dist`、`build`、`target` 和覆盖率产物。追踪工具自身的样例不计入结果。
+扫描代码目录下的 `.ts .tsx .js .mjs .cjs .swift .sh .go .rs` 文件，跳过依赖、隐藏目录、`dist`、`build`、`target` 和覆盖率产物。追踪工具自身的样例不计入结果。

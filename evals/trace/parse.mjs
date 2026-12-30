@@ -7,7 +7,7 @@
  *
  * 文档会被别的对话追加章节，所以解析要稳健：认不出的行报告出来，不悄悄吞掉。
  */
-const FR_ID = /^FR-[A-Z]+-\d+$/;
+const FR_ID = /^FR-[A-Z][A-Z0-9]*-\d+$/;
 const DP_ID = /^DP-\d+$/;
 const PRIORITY = /^P[0-3]$/;
 const HEADING = /^#{2,4}\s+(.*)$/;
@@ -55,7 +55,7 @@ export function parseRequirements(markdown) {
     if (heading) {
       section = moduleLabel(heading[1]);
       const code = /(?:（|\()([^）)]+)(?:）|\))/.exec(heading[1]);
-      if (code && /^FR-[A-Z]+$/.test(code[1].trim())) modules[code[1].trim()] = section;
+      if (code && /^FR-[A-Z][A-Z0-9]*$/.test(code[1].trim())) modules[code[1].trim()] = section;
       return;
     }
     const cells = splitRow(line);

@@ -1,4 +1,5 @@
-// 需求覆盖追踪的测试。单独运行：node --test marina/evals/trace/trace.test.mjs
+// 在仓库根目录运行 node --test evals/trace/trace.test.mjs
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -107,6 +108,56 @@ test('提取编号：只认确实像编号的，不把普通文本当成编号',
   assert.deepEqual([...extractIds('FR-WS-01、02a，DP-1、02，FR-PRV-005、09，FR-REV-02～09、12')],
     ['FR-WS-01', 'DP-1', 'FR-PRV-005', 'FR-REV-02']);
   assert.deepEqual([...extractIds('')], []);
+});
+
+test('带数字的模块名既能登记也能匹配，支持同组编号简写', () => {
+  const parsed = parseRequirements([
+    '### 6.17 国际化与可访问性（FR-I18N）',
+    '| FR-I18N-01 | P0 | 支持中英文 |',
+    '| FR-I18N-02 | P0 | 支持键盘 |',
+    '| FR-I18N-03 | P1 | 差异配色 |',
+    '| FR-I18N-04 | P1 | 社区翻译 |',
+  ].join('\n'));
+  assert.equal(parsed.modules['FR-I18N'], '6.17 国际化与可访问性');
+  const ids = ['FR-I18N-01', 'FR-I18N-02', 'FR-I18N-03', 'FR-I18N-04'];
+  assert.deepEqual(parsed.requirements.map(row => row.id), ids);
+  assert.deepEqual([...extractIds('FR-I18N-01、02、03，FR-I18N-04')], ids);
+  assert.deepEqual([...extractIds('FR-18-01 FR-i18n-01 FR-I18N-01a XFR-I18N-01')], []);
+  const scan = { tested: new Map([[ids[1], ['test/a.ts']]]), referenced: new Map([[ids[0], ['app.ts']]]) };
+  const { rows } = classify(parsed, scan);
+  assert.deepEqual(rows.map(row => row.status), ['referenced', 'tested', 'none', 'none']);
+});
+
+test('命令行在独立检出中可按优先级统计数字模块，不把错误路径报成零覆盖', (t) => {
+  const tmp = mkdtempSync(join(tmpdir(), 'ruddan 需求 '));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const cli = (...args) => spawnSync(process.execPath, [join(import.meta.dirname, 'report.mjs'), ...args],
+    { cwd: tmp, encoding: 'utf8' });
+  writeFileSync(join(tmp, '需求.md'), [
+    '## 语言 (FR-I18N)',
+    '| FR-I18N-01 | P0 | 语言选择 |',
+    '| FR-I18N-02 | P0 | 键盘操作 |',
+    '| FR-I18N-03 | P1 | 颜色选择 |',
+  ].join('\n'));
+  writeFileSync(join(tmp, 'menu.test.ts'), '// FR-I18N-01、02');
+  const ok = cli('--doc', '需求.md', '--root', '.', '--only', 'P0', '--json');
+  assert.equal(ok.status, 0, ok.stderr);
+  const data = JSON.parse(ok.stdout);
+  assert.deepEqual(data.rows.map(row => row.id), ['FR-I18N-01', 'FR-I18N-02']);
+  assert.equal(data.summary.byStatus.tested, 2);
+  assert.equal(data.summary.modules[0].title, '语言');
+  assert.equal(data.all.length, 3);
+  assert.deepEqual(data.unknown, []);
+  for (const [key, value] of [['--root', 'missing'], ['--only', 'P9'], ['--doc', 'missing.md']]) {
+    const args = key === '--doc' ? [] : ['--doc', '需求.md'];
+    const bad = cli(...args, key, value, '--json');
+    assert.notEqual(bad.status, 0);
+    assert.equal(bad.stdout, '');
+    assert.ok(bad.stderr.includes(key), bad.stderr);
+  }
+  const help = cli('--help');
+  assert.equal(help.status, 0);
+  assert.match(help.stdout, /--doc/);
 });
 
 test('哪些文件算测试', () => {

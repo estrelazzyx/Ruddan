@@ -7,7 +7,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const ID_PATTERN = /\b(?:FR-[A-Z]+-\d{2}(?:、\d{2}\b)+|FR-[A-Z]+-\d+|DP-\d+)\b/g;
+const ID_PATTERN = /\b(?:FR-[A-Z][A-Z0-9]*-\d{2}(?:、\d{2}\b)+|FR-[A-Z][A-Z0-9]*-\d+|DP-\d+)\b/g;
 const SCANNED = /\.(ts|tsx|js|mjs|cjs|swift|sh|rs|go)$/;
 const SKIPPED_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'target', '.data', 'coverage']);
 

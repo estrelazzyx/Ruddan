@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useLocale } from '../../../lib/i18n/index.ts';
 import { navigate, useLocation } from '../../../lib/router.ts';
+import { settingsSearchActive } from '../../../lib/section-focus.ts';
 import { shortcutLabel, useKeyMap } from '../../../lib/keybindings.ts';
 import { Icon } from '../../../app/shell/Icon.tsx';
 import { findSettings, type SearchTarget } from './indexing.ts';
@@ -25,6 +26,7 @@ function useSettingFocus(choices: SearchTarget[], ready: boolean) {
     if (!host) return;
     let anchor: HTMLElement | undefined;
     const jump = () => {
+      if (settingsSearchActive()) return true;
       if (host.hidden || !host.isConnected || document.querySelector('dialog[open]')) return false;
       const row = key
         ? [...host.querySelectorAll<HTMLElement>('[data-setting]')].find(el => el.dataset.setting === key)

@@ -1,7 +1,7 @@
 import { Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocale } from '../../lib/i18n/index.ts';
 import { navigate, useLocation } from '../../lib/router.ts';
-import { sectionKey } from '../../lib/section-focus.ts';
+import { sectionKey, settingsSearchActive } from '../../lib/section-focus.ts';
 import { Icon, type Glyph } from './Icon.tsx';
 import './SectionNav.css';
 
@@ -77,7 +77,7 @@ export function SectionNav({ items, children, related, loading, ready, groups }:
     const initial = previous.current === null;
     previous.current = active;
     // 带 section 的原有命令会自行聚焦到具体控件，消费后保留 panel。
-    if (request || !changed || initial && !query.has('panel')) return;
+    if (request || !changed || initial && !query.has('panel') || settingsSearchActive()) return;
     if (body.current && !focusHeading(body.current) && loading) previous.current = null;
   }, [active, request, query, loading]);
 
