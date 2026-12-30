@@ -31,10 +31,11 @@ jobs:
       - name: Check types
         run: |
           npm run typecheck
-          node_modules/.bin/tsc -p apps/cli/tsconfig.json
-          node_modules/.bin/tsc -p apps/desktop/tsconfig.json
-      - name: Build Web
-        run: npm run build:web
+      - name: Build Web and check the offline Node distribution
+        run: |
+          npm run build:web
+          node scripts/build-runtime.mjs
+          npm run test:build
       - name: Test mobile onboarding, inbox replies and reconnect
         run: |
           node --test evals/providers/profile-browser.mjs

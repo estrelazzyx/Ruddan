@@ -85,7 +85,10 @@ export function singleFiles(root, runtime = process.execPath, target = platformK
   }
   // 此依赖的版权和许可说明位于源文件头部。
   add('licenses/qrcode-generator/qrcode.mjs', join(root, 'node_modules/qrcode-generator/dist/qrcode.mjs'));
-  add(windows ? 'runtime/node/bin/node.exe' : 'runtime/node/bin/node', runtime);
-  add('runtime/node/LICENSE', join(dirname(runtime), windows ? '.' : '..', 'LICENSE'));
+  // The portable Node archive runs with the user's installed Node. Native builds embed it.
+  if (runtime !== null) {
+    add(windows ? 'runtime/node/bin/node.exe' : 'runtime/node/bin/node', runtime);
+    add('runtime/node/LICENSE', join(dirname(runtime), windows ? '.' : '..', 'LICENSE'));
+  }
   return { entries: [...entries.values()].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0), links };
 }

@@ -153,7 +153,7 @@
 .m-task-split .m-tasks > .m-task-actions:first-child .m-task-hint { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .m-task-split .m-tasks, .m-task-split .m-tasks__group { gap:9px; }
 .m-task-split .m-task { border-radius:7px; background:transparent; }
-.m-task-split .m-task[ data-expanded=true ] { border-color:var(--m-hairline); }
+.m-task-split .m-task[data-expanded=true] { border-color:var(--m-hairline); }
 .m-task-split .m-task__summary { padding:8px 11px; }
 .m-task-split .m-task__content { padding-inline:11px; }
 .m-task-split .m-task-log > .m-related { max-height: max(180px, 100dvh - 550px); }

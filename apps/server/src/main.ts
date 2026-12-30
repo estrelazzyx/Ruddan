@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,11 +17,12 @@ interface CliOptions {
   staticDir: string | null;
   extraOrigins: string[];
   host: string | null;
+  open: boolean;
 }
 
 function usage(): string {
   return [
-    '用法：node apps/server/src/main.ts [--port <端口>] [--data-dir <目录>] [--allow-origin <来源>] [--host <地址>]',
+    '用法：node apps/server/src/main.ts [--port <端口>] [--data-dir <目录>] [--allow-origin <来源>] [--host <地址>] [--open]',
     `默认端口 ${DEFAULT_PORT}；默认数据目录是仓库根目录下的 .data；默认只监听 ${LOOPBACK}。`,
   ].join('\n');
 }
@@ -34,6 +36,7 @@ function parseArgs(argv: readonly string[]): CliOptions | string {
     staticDir: webDistExists() ? resolve(packageRoot, 'apps', 'web', 'dist') : null,
     extraOrigins: (process.env.MARINA_EXTRA_ORIGINS ?? '').split(',').filter((origin) => origin !== ''),
     host: null,
+    open: false,
   };
   const take = (flag: string, index: number): string | null => {
     const value = argv[index + 1];
@@ -58,6 +61,8 @@ function parseArgs(argv: readonly string[]): CliOptions | string {
       } else if (flag === '--host') {
         options.host = take(flag, index);
         index += 1;
+      } else if (flag === '--open') {
+        options.open = true;
       } else if (flag === '--help' || flag === '-h') {
         return `${usage()}\n`;
       } else {
@@ -68,6 +73,16 @@ function parseArgs(argv: readonly string[]): CliOptions | string {
     return `${error instanceof Error ? error.message : String(error)}\n\n${usage()}`;
   }
   return options;
+}
+
+/** Only open the listener just started by this process. Never connect to an occupied port. */
+function openHome(url: string) {
+  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(url)) return;
+  const viewer = process.platform === 'darwin' ? '/usr/bin/open'
+    : process.platform === 'win32' ? resolve(process.env.SystemRoot || 'C:\\Windows', 'explorer.exe') : 'xdg-open';
+  const child = spawn(viewer, [url], { stdio: 'ignore', windowsHide: true });
+  child.on('error', () => console.log('请在浏览器中打开 ' + url));
+  child.unref();
 }
 
 async function main(): Promise<void> {
@@ -93,7 +108,18 @@ async function main(): Promise<void> {
     extraOrigins: options.extraOrigins,
     remoteOrigins: (process.env.MARINA_REMOTE_ORIGINS ?? '').split(',').map(value => value.trim()).filter(Boolean),
   });
-  const { port, url } = await app.listen(options.port);
+  let port: number;
+  let url: string;
+  try {
+    ({ port, url } = await app.listen(options.port));
+  } catch (err) {
+    await app.close();
+    if ((err as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw err;
+    console.error('端口 ' + options.port + ' 已在使用。请先关闭原服务，或指定新的端口和独立数据目录。');
+    console.error('npm start -- --port 47120 --data-dir .data/second');
+    process.exitCode = 1;
+    return;
+  }
   const status = app.getStatus();
   const webBuilt = options.staticDir !== null;
   console.log(
@@ -106,6 +132,7 @@ async function main(): Promise<void> {
     ].join('\n'),
   );
 
+  if (options.open && webBuilt) openHome(url);
   let closing = false;
   const shutdown = (): void => {
     if (closing) return;

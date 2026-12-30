@@ -204,6 +204,10 @@ test('打包：排除规则、长路径、链接', () => {
   write(src, 'package.json', '{}');
   write(src, 'node_modules/x/index.js', 'x');
   write(src, 'apps/web/dist/index.html', 'built');
+  write(src, 'dist/darwin-arm64/ruddan', 'compiled');
+  write(src, 'COORDINATION.md', 'private');
+  write(src, '.ruddan/host', 'settings');
+  write(src, 'storage.sqlite3-wal', 'private');
   write(src, 'apps/desktop/resources/marina', 'embedded');
   write(src, 'apps/desktop/src-tauri/gen/schemas/desktop-schema.json', '{}');
   write(src, 'apps/desktop/src-tauri/target/release/marina', 'executable');
@@ -225,7 +229,7 @@ test('打包：排除规则、长路径、链接', () => {
     ['.env.example', 'README.md', long, 'bin/run.sh', 'package.json', 'packages/ui/src/dist/keep.ts'],
   );
   // 被排除的目录（依赖、构建产物）整个不算；只记下被排除的文件。
-  assert.deepEqual(excluded.toSorted(), ['.config/.env.production', '.env', '.npmrc', 'deploy/server.key']);
+  assert.deepEqual(excluded.toSorted(), ['.config/.env.production', '.env', '.npmrc', 'COORDINATION.md', 'deploy/server.key', 'storage.sqlite3-wal']);
 
   const { tarball, files } = buildRelease(src, { name: 'x', version: '0', builtAt: 'x' });
   assert.equal(sha256(tarball), sha256(buildRelease(src, { name: 'x', version: '0', builtAt: 'x' }).tarball));

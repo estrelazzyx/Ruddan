@@ -2,20 +2,21 @@
 
 在自己的电脑上使用 Claude Code、Codex 和 OpenCode。你可以从浏览器发起任务、查看终端、比较改动、处理审批，也可以配对另一台设备继续工作。
 
-[首次使用](#首次使用) · [常用入口](#常用功能在哪里) · [多智能体协作](#多智能体协作) · [聊天机器人](#在聊天机器人里派活和审批) · [开发与测试](#开发和验证) · [安全说明](SECURITY.md)
+[构建与下载说明](BUILD.md) · [首次使用](#首次使用) · [常用入口](#常用功能在哪里) · [多智能体协作](#多智能体协作) · [聊天机器人](#在聊天机器人里派活和审批) · [开发与测试](#开发和验证) · [安全说明](SECURITY.md)
 
 ## 启动本机服务
 
-准备好 [Node.js 24](https://nodejs.org/) 和 Git。Node.js 自带 npm。以下命令会按锁文件安装依赖，首次启动时自动构建网页。
+准备好 [Node.js 24](https://nodejs.org/)（24.2 起，推荐 24.24.0）和 Git。Node.js 自带 npm。首次启动会安装锁定的依赖并构建网页。
 
 ```sh
 git clone https://github.com/estrelazzyx/Ruddan.git
 cd Ruddan
-npm ci
 npm start
 ```
 
-打开 **[http://127.0.0.1:47100/](http://127.0.0.1:47100/)**。按 `Ctrl+C` 停止服务。下次在仓库目录执行 `npm start` 即可。如果下载的是源码 ZIP，解压后进入包含 `package.json` 的目录，从 `npm ci` 开始。
+打开 **[http://127.0.0.1:47100/](http://127.0.0.1:47100/)**。按 `Ctrl+C` 停止服务。下次在仓库目录执行 `npm start` 即可。也可以[下载源码 ZIP](https://github.com/estrelazzyx/Ruddan/archive/refs/heads/main.zip)，解压后进入包含 `package.json` 的目录。
+
+想双击启动时，macOS 使用 `启动 Ruddan.command`，Windows 使用 `Start Ruddan.cmd`，Linux 可执行 `sh start.sh`。启动成功后会打开本机浏览器。保留终端窗口即可继续使用。网络受限或需要手动安装依赖时，先执行 `npm ci`。
 
 - 想先看界面，可以打开[演示模式](http://127.0.0.1:47100/?demo=1)，无需登录模型服务。
 - 要运行真实任务，请先安装并登录至少一个支持的智能体命令行程序，再在「设置 → 智能体提供方」核对程序和账号。模型调用可能产生费用。
@@ -23,6 +24,16 @@ npm start
 - Linux 上的终端依赖 `node-pty` 需要原生编译工具。Debian 或 Ubuntu 可先安装 `build-essential` 和 `python3`。请保留开发依赖以便构建网页。
 
 默认数据保存在仓库的 `.data/` 目录。更新或清理前请备份此目录。默认只监听本机，请勿将控制端口暴露到公网。远程使用请按[设备配对说明](#配对远程浏览器)操作。
+
+### 构建运行包
+
+```sh
+npm ci
+npm run build
+npm run test:build
+```
+
+`dist/` 中的 Node 运行包含有网页、服务端、CLI 和终端组件，可解压到相同系统与架构的机器上，执行 `node ruddan.mjs` 启动。独立收件机在同一目录。需要包含运行时的单文件程序和桌面应用时，准备好 Go、Rust 与平台工具并运行 `npm run build:all`。产物位置和验证方法见[构建指南](BUILD.md)。
 
 ### 其他运行方式
 

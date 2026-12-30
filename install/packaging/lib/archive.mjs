@@ -15,6 +15,9 @@ export const RELEASE_MANIFEST = 'RELEASE.json';
 
 /** 不进发行包的路径（相对程序根目录）。 */
 const EXCLUDED = [
+  /^(?:dist|\.cache|\.marina|\.ruddan)(\/|$)/,
+  /^COORDINATION\.md$/,
+  /\.(?:db|sqlite|sqlite3)(?:-(?:wal|shm))?$/,
   /(^|\/)node_modules(\/|$)/,
   /(^|\/)\.git(\/|$)/,
   /(^|\/)\.npmrc$/,

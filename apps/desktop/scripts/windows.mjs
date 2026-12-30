@@ -27,7 +27,9 @@ function build(args) {
     execFileSync('rustc', ['-vV'], { encoding: 'utf8' }).match(/^host: (\S+)/m)?.[1];
   if (!options.values.target && process.env.CARGO_BUILD_TARGET) args = [...args, '--target', target];
   const config = JSON.parse(readFileSync(join(root, 'src-tauri/tauri.windows-single.conf.json'), 'utf8'));
-  const arch = architecture(readFileSync(join(root, 'resources/marina.exe')));
+  const engine = process.env.RUDDAN_BUILD_ENGINE;
+  if (engine) config.bundle.resources = { [resolve(engine)]: 'marina-engine/marina.exe' };
+  const arch = architecture(readFileSync(engine ? resolve(engine) : join(root, 'resources/marina.exe')));
   const resources = windowsResources(target, arch, () => JSON.parse(execFileSync('cargo', [
     'metadata', '--locked', '--filter-platform', target, '--format-version=1',
   ], { cwd: join(root, 'src-tauri'), encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })));

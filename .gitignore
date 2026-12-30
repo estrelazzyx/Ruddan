@@ -19,6 +19,8 @@ coverage/
 *.db-shm
 *.sqlite-wal
 *.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
 *.pem
 *.p12
 *.pfx
