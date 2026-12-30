@@ -10,6 +10,9 @@ import { DAY, linkOf, type RelayLink } from './relay/protocol.ts';
 import { agentSpec } from '../managed.ts';
 import type { Orchestrator } from '../orchestrator/index.ts';
 import { invalid, optionalText, recordOf, textOf, type Params } from '../params.ts';
+import { revision } from './params.ts';
+
+export { revision };
 
 const platforms: ImPlatform[] = ['feishu','telegram','dingtalk','wecom','slack','discord'];
 export const digest = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -39,11 +42,6 @@ function flag(p: Params,key: string) {
   const value = p[key];
   if (typeof value !== 'boolean') invalid('请明确选择是否启用和保护通知隐私。');
   return value;
-}
-
-export function revision(value: unknown): ImRevision {
-  const p = recordOf(value);
-  return { id:textOf(p,'id'), expectedRevision:textOf(p,'expectedRevision') };
 }
 
 function validateRule(core: Orchestrator, obj: unknown): ImRule {
@@ -122,39 +120,6 @@ export class Bindings {
     this.core = core;
     this.db = core.store.db.raw;
     this.directory = join(dataDir,'im-credentials');
-    core.store.db.ensureSchema('im-bots',[`
-      CREATE TABLE im_bindings(id TEXT PRIMARY KEY, revision TEXT NOT NULL, rules TEXT NOT NULL, keyfile TEXT NOT NULL);
-      CREATE TABLE im_changes(command TEXT PRIMARY KEY, binding TEXT NOT NULL, revision TEXT NOT NULL, request TEXT NOT NULL);
-      CREATE TABLE im_inputs(id TEXT PRIMARY KEY, binding TEXT NOT NULL, revision TEXT NOT NULL, event TEXT NOT NULL,
-        actor TEXT NOT NULL, chat TEXT NOT NULL, action TEXT NOT NULL, content TEXT, state TEXT NOT NULL, at INTEGER NOT NULL,
-        thread TEXT, UNIQUE(binding,event));
-      CREATE INDEX im_input_time ON im_inputs(binding,at);
-      CREATE TABLE im_jobs(thread TEXT PRIMARY KEY REFERENCES threads(id), binding TEXT NOT NULL, revision TEXT NOT NULL,
-        chat TEXT NOT NULL, actor TEXT NOT NULL, input TEXT NOT NULL UNIQUE, active INTEGER NOT NULL, cursor INTEGER NOT NULL);
-      CREATE INDEX im_jobs_active ON im_jobs(binding,active);
-      CREATE TABLE im_choices(token TEXT PRIMARY KEY, binding TEXT NOT NULL, revision TEXT NOT NULL, chat TEXT NOT NULL,
-        thread TEXT NOT NULL, item TEXT NOT NULL UNIQUE, expiry INTEGER NOT NULL, claimed TEXT);
-      CREATE TABLE im_outputs(id TEXT PRIMARY KEY, binding TEXT NOT NULL, revision TEXT NOT NULL, chat TEXT NOT NULL,
-        thread TEXT, action TEXT NOT NULL, content TEXT, state TEXT NOT NULL, at INTEGER NOT NULL, token TEXT, dedupe TEXT UNIQUE);
-      CREATE INDEX im_output_time ON im_outputs(binding,at);
-    `, `
-      ALTER TABLE im_inputs ADD COLUMN source_message TEXT;
-      CREATE UNIQUE INDEX im_input_source ON im_inputs(binding,source_message) WHERE source_message IS NOT NULL;
-      CREATE INDEX im_queued_outputs ON im_outputs(state) WHERE state='queued';
-      CREATE INDEX im_queued_inputs ON im_inputs(state) WHERE state='queued';
-    `, `
-      ALTER TABLE im_jobs ADD COLUMN task_ref TEXT;
-      ALTER TABLE im_jobs ADD COLUMN outcome TEXT;
-      -- 既有任务可能是在隐私模式下派发的，升级后不为它们补发编号。
-      CREATE UNIQUE INDEX im_job_reference ON im_jobs(task_ref) WHERE task_ref IS NOT NULL;
-      CREATE INDEX im_job_sender ON im_jobs(binding,revision,chat,actor);
-      ALTER TABLE im_outputs ADD COLUMN expose_ref INTEGER NOT NULL DEFAULT 0;
-    `, `
-      CREATE TABLE im_run_guards (
-        input TEXT PRIMARY KEY, binding TEXT NOT NULL, event TEXT NOT NULL, source_message TEXT,
-        received INTEGER NOT NULL, ended INTEGER, UNIQUE(binding,event), UNIQUE(binding,source_message)
-      );
-    `]);
   }
 
   activeAccounts(): ReadonlySet<string> {
@@ -351,6 +316,10 @@ export class Bindings {
       )`).run(now-CARD_TTL);
     this.db.prepare("DELETE FROM im_outputs WHERE at<? AND state NOT IN ('queued','working')").run(now-HISTORY_WINDOW);
     this.core.store.db.transaction(()=>this.pruneInputs(now));
+  }
+
+  diagnosticState(rule:Rule,relay:boolean) {
+    return relay ? this.connections.get(rule.id)?.state??(rule.enabled?'connecting':'paused') : undefined;
   }
 
   private view(rule: Rule): ImBinding {

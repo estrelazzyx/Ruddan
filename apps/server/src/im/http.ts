@@ -3,10 +3,19 @@ import type { CallbackRequest, PlatformReply } from '@marina/im-gateway';
 
 const limit = 1024 * 1024;
 
-type Listener = { receive(id:string, request:CallbackRequest):PlatformReply | Promise<PlatformReply> };
+type Listener = {
+  receive(id:string, request:CallbackRequest):PlatformReply | Promise<PlatformReply>;
+  rejectedRequest?:(id:string,code:'proxy'|'compressed'|'tooLarge')=>void;
+};
 export async function botWebhook(bots: Listener, req: IncomingMessage, res: ServerResponse) {
+  const parts = /^\/api\/im\/([a-f0-9-]{36})(?:\?([^#]*))?$/.exec(req.url??'');
   const end = (status: number) => {
     if (res.writableEnded) return;
+    if (parts && status>=400 && status<500) {
+      // Never return detail to the caller. Recording a diagnostic cannot affect the HTTP response.
+      try { bots.rejectedRequest?.(parts[1]!,status===413?'tooLarge':status===415?'compressed':'proxy'); }
+      catch { /* The host may already be closing. */ }
+    }
     // 边接收边丢弃，给客户端读到 413 的机会。立即断开会把明确的拒绝变成写入错误。
     if (!req.complete && status !== 408) {
       const drain = setTimeout(() => req.destroy(), 12_000).unref();
@@ -17,7 +26,6 @@ export async function botWebhook(bots: Listener, req: IncomingMessage, res: Serv
       ...(status === 408 ? { connection:'close' } : {})}).end();
   };
   if (req.method!=='POST' && req.method!=='GET') return end(405);
-  const parts = /^\/api\/im\/([a-f0-9-]{36})(?:\?([^#]*))?$/.exec(req.url??'');
   if (!parts) return end(404);
   if (req.headers['content-encoding'] && req.headers['content-encoding']!=='identity') return end(415);
   if (Number(req.headers['content-length']??0)>limit) return end(413);

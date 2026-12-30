@@ -4,8 +4,9 @@ import { RpcError, type HistoryProvider, type RpcParams, type RpcResult, type Us
 import type { Db } from '../db.ts';
 import { invalid, optionalInt, recordOf, textOf } from '../params.ts';
 import type { AppContext, Connection } from '../rpc.ts';
-import { historyProvider, readUsageHistory } from './history.ts';
-import { compareUsage } from './parity.ts';
+import type { readUsageHistory } from './history.ts';
+import { createRequire } from 'node:module';
+import { agents, historyProvider } from './agents.ts';
 import { liveSummary, matchingSamples, usageIdentity, usageIndexes, usageRetention, usageSession } from './live.ts';
 import { modelName, PROVIDER, UsageTotals } from './pricing.ts';
 
@@ -15,7 +16,7 @@ export interface UsageServices {
   now?: () => number;
 }
 
-const agents = ['codex', 'claude'] as const;
+const load = createRequire(import.meta.url);
 const migrations = [`
   CREATE TABLE usage_consent (provider TEXT PRIMARY KEY, allowed INTEGER NOT NULL);
   CREATE TABLE usage_prices (provider TEXT NOT NULL, model TEXT NOT NULL, rates TEXT NOT NULL, PRIMARY KEY(provider,model));
@@ -171,7 +172,9 @@ export class UsageService {
     for (const provider of providers) {
       let result;
       try {
-        result = await (this.services.readHistory ?? readUsageHistory)({
+        // 授权并选择本地历史后才加载文件解析器。检查授权和统计在线用量不读取历史。
+        const read = this.services.readHistory ?? (load('./history.ts') as typeof import('./history.ts')).readUsageHistory;
+        result = await read({
           home: this.services.home ?? homedir(), provider, since, until, signal,
         });
       } catch {
@@ -184,6 +187,7 @@ export class UsageService {
       scans.push({ provider, files, skipped, missing, truncated });
       if (!truncated && !skipped && !missing && result.records.length) {
         const samples = matchingSamples(this.db, provider, since, until);
+        const { compareUsage } = load('./parity.ts') as typeof import('./parity.ts');
         drift.push(...compareUsage(provider, samples, result.records));
       }
       for (const record of result.records) {

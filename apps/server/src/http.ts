@@ -11,14 +11,18 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { WebSocketServer, type WebSocket } from 'ws';
 import { LOCAL_CONNECTION_SCOPES, PROTOCOL_VERSION, RpcError } from '@marina/contracts';
 import { EventConnection, helloFrame } from './connection.ts';
-import { triggerWebhook } from './triggers/webhook.ts';
+import { createRequire } from 'node:module';
+import type { localServices } from './local-services.ts';
 import { botWebhook } from './im/http.ts';
 import type { AppContext } from './rpc.ts';
 import { dispatch, IMPLEMENTED_METHODS } from './rpc.ts';
 import { createStaticHandler, resolveStaticDir } from './static.ts';
 import { FrameError, parseFrame } from './wire.ts';
 
+const load = createRequire(import.meta.url);
+
 export interface TransportOptions {
+  subscribe: ReturnType<typeof localServices>['subscribe'];
   ctx: AppContext;
   /** 已构建的 Web 界面目录。没有时返回一个说明页。 */
   staticDir: string | null;
@@ -119,12 +123,19 @@ export function createTransport(options: TransportOptions): Transport {
       return;
     }
     const readable = req.method === 'GET' || req.method === 'HEAD';
-    if (pathname.startsWith('/api/hooks/')) {
-      void triggerWebhook(ctx.triggers, req, res);
-      return;
-    }
-    if (pathname.startsWith('/api/im/')) {
-      void botWebhook(ctx.bots,req,res);
+    if (pathname.startsWith('/api/hooks/') || pathname.startsWith('/api/im/')) {
+      try {
+        if (pathname.startsWith('/api/hooks/')) {
+          const { triggerWebhook } = load('./triggers/webhook.ts') as typeof import('./triggers/webhook.ts');
+          void triggerWebhook(ctx.triggers, req, res);
+        } else {
+          void botWebhook(ctx.bots, req, res);
+        }
+      } catch {
+        // 本机停止期间，尚未关闭的监听器仍可能接到回调。不要为它启动新服务。
+        req.resume();
+        res.writeHead(503, { 'cache-control': 'no-store', connection: 'close' }).end();
+      }
       return;
     }
     if (pathname === '/api/status') {
@@ -248,8 +259,7 @@ export function createTransport(options: TransportOptions): Transport {
   wss.on('connection', (ws: WebSocket) => {
     const send = sendWith(ws);
     const connection = new EventConnection(ctx.orchestrator, send, { scopes: LOCAL_CONNECTION_SCOPES });
-    const stopTriggers = ctx.triggers.subscribe(() => send({ method: 'event', params: { type: 'trigger.changed' } }));
-    const unsubscribe = ctx.bots.repo.subscribe(() => send({method:'event',params:{type:'im.changed'}}));
+    const unsubscribe = options.subscribe(type => send({ method: 'event', params: { type } }));
     connections.add(connection);
     const status = ctx.getStatus();
     ws.send(
@@ -270,7 +280,6 @@ export function createTransport(options: TransportOptions): Transport {
     });
     ws.on('close', () => {
       unsubscribe();
-      stopTriggers();
       connection.dispose();
       connections.delete(connection);
     });

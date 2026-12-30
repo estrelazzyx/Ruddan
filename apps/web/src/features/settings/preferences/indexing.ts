@@ -75,7 +75,7 @@ const aliases: Record<string, string> = {
   device: '设置 通用 general 设备偏好 外观与设备', chat: '对话 对话与模型 chat models',
   sidebar: '项目与侧栏 project sidebar', providers: 'agent provider executable program CLI 供应商 厂商 检测 安装 路径 程序位置 智能体程序 智能提供方 提供商 模型',
   instances: '账号 账户 实例 登录 供应商 profile provider login 切换账号 API',
-  bots: '机器人 飞书 Telegram 企业微信 钉钉 Slack Discord IM 卡片审批 钉钉卡片 企微卡片 审批卡片 离线收件 离线任务 收件机 自托管 公网回调 回调地址 接入平台 机器人Webhook Caddy HTTPS public callback bot webhook offline receiver approval cards',
+  bots: '机器人 飞书 Telegram 企业微信 钉钉 Slack Discord IM 卡片审批 钉钉卡片 企微卡片 审批卡片 离线收件 离线任务 收件机 自托管 公网回调 回调地址 接入平台 机器人Webhook 接入自检 故障排查 平台凭据 验签失败 检查平台 bot diagnostics troubleshooting Caddy HTTPS public callback bot webhook offline receiver approval cards',
   triggers: '自动化 定时与 Webhook 工作流 日程 计划任务 自动任务 workflow schedule cron',
   environment: '线程与工作树 新线程默认运行模式 session threads', devices: '已配对设备 连接设备 手机 共享',
   privacy: '隐私 遥测 导出 使用统计 privacy telemetry', hosts: '多台主机 管理环境 host environments',

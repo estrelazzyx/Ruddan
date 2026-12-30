@@ -110,7 +110,8 @@ export type ThreadEventPayload =
   | { type: 'turn.end'; turnId: string; plan?: true; reason: 'completed' | 'stopped' | 'error' | 'denied' }
   | { type: 'session.started'; pid: number | null }
   | { type: 'session.exited'; exitCode: number; signal: number | null }
-  | { type: 'error'; message: string };
+  /** 回复审批或提问时，决定已记录但智能体是否收到仍需核实。 */
+  | { type: 'error'; message: string; responseUnconfirmed?: true };
 
 /** 线程事件流里的一条。 */
 export interface ThreadEvent {

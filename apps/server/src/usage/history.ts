@@ -5,6 +5,7 @@
 import { constants, type BigIntStats } from 'node:fs';
 import { lstat, open, opendir, realpath, type FileHandle } from 'node:fs/promises';
 import { isAbsolute, join, resolve, sep } from 'node:path';
+import { historyProvider } from './agents.ts';
 import { claudeHistory, codexHistory, UUID } from './history-events.ts';
 
 export interface HistoryUsage {
@@ -53,9 +54,7 @@ const formats = {
   claude: { base: '.claude', root: 'projects', dirs: [PROJECT_DIR], allowRoot: false,
     name: /^([a-f0-9-]{36})\.jsonl$/i, parser: claudeHistory },
 } as const;
-export function historyProvider(value: unknown): value is HistoryOptions['provider'] {
-  return typeof value === 'string' && Object.hasOwn(formats, value);
-}
+export { historyProvider };
 
 function check(signal: AbortSignal) {
   if (signal.aborted) throw new DOMException('已停止读取用量历史', 'AbortError');

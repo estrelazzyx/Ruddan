@@ -4,6 +4,8 @@ import { matchesToken, routesOf, sharesMemberScope, type ReceiverRoute } from '.
 import { DAY, commandOf, copyRequest, installation, uuid, validPolicy, validRun, type Delivery, type Policy, type Pull } from './protocol.ts';
 import { feedback, Replies, type Feedback } from './feedback.ts';
 import { Journal } from './journal.ts';
+import { CallbackSignals } from '../signals.ts';
+import type { ImSignalCode } from '@marina/contracts';
 import { answerCheck, type ProbeTarget } from './probe.ts';
 
 const empty = (status:number):PlatformReply=>({status,contentType:'text/plain; charset=utf-8',body:''});
@@ -23,6 +25,11 @@ export interface ReceiverOptions {
 /** 常开自托管设备。接收与授权不依赖执行主机在线，所有启动及审批仍由主机负责。 */
 export class BotReceiver {
   private readonly journal:Journal;
+  private readonly signals=new CallbackSignals();
+
+  latestSignal(id:string,revision:string) {
+    return this.signals.last(id,revision,this.now())??null;
+  }
   private readonly routes:Map<string,ReceiverRoute>;
   private readonly replies:Replies;
   private readonly now:()=>number;
@@ -164,6 +171,12 @@ export class BotReceiver {
     },connecting.length ? this.settlePoll(connecting) : undefined);
   }
 
+  rejectedRequest(id:string,code:ImSignalCode) {
+    if (this.closed || !this.routes.has(id)) return;
+    const policy=this.journal.owner(id)?.policy;
+    if (policy) this.signals.note(id,policy.revision,code,this.now());
+  }
+
   async receive(id:string,request:CallbackRequest):Promise<PlatformReply> {
     if (this.closed) return empty(503);
     const route=this.routes.get(id);
@@ -173,11 +186,18 @@ export class BotReceiver {
     const policy=owner?.policy;
     const mark=this.privacyMarks.get(id);
     const verified=receivePlatform(route.credentials,request,{now,chatIds:policy?.chatIds});
-    if (!verified.ok || verified.event.kind==='ignored' || verified.event.kind==='challenge') return verified.reply;
+    const note=(code:ImSignalCode)=>{
+      if (policy) this.signals.note(id,policy.revision,code,now);
+    };
+    if (!verified.ok) { note(verified.reason); return verified.reply; }
+    if (verified.event.kind==='ignored' || verified.event.kind==='challenge') {
+      note(verified.event.kind);
+      return verified.reply;
+    }
     if (!owner || !policy || owner.at<=now-DAY || policy.platform!==route.credentials.platform) return empty(503);
     const {event,reply}=verified;
-    if (event.kind==='callback' && !policy.cards) return reply;
-    const cmd=commandOf(policy,event,{parseCommand,parseApprovalValue});
+    if (event.kind==='callback' && !policy.cards) { note('cardsOff'); return reply; }
+    const cmd=commandOf(policy,event,{parseCommand,parseApprovalValue},note);
     if (!cmd || !event.userId) return reply;
     // 两个回调紧邻时，给上一次投递与下次长轮询之间的交接留出很短间隔。
     if (!this.available(id) && now-(this.recent.get(id)??0)<20_000) {
@@ -196,9 +216,10 @@ export class BotReceiver {
     const raw=copyRequest(request);
     const packet=cmd.type==='run' && validRun(cmd.prompt) ? {raw,private:policy.private} : null;
     const key=this.journal.record(id,event,now,packet,!!waiter);
-    if (key==='duplicate') return reply;
-    if (key==='busy') return empty(429);
+    if (key==='duplicate') { note('duplicate'); return reply; }
+    if (key==='busy') { note('rateLimited'); return empty(429); }
     if (key==='full') {
+      note('rateLimited');
       // 不发送成功回执，也不把超出限额的正文留在数据库。
       const refusal=this.journal.record(id,event,now,null,false);
       if (refusal==='busy') return empty(429);
@@ -209,6 +230,7 @@ export class BotReceiver {
     if (withdraw && withdraw[1]) {
       reason=this.journal.cancel(id,event,withdraw[1].toUpperCase(),this.now())?'cancelled':'locked';
     } else if (waiter && waiter.revision===policy.revision) {
+      note('forwarded');
       waiter.deliver({key,at:now,raw,held:false,private:policy.private});
       // 只保留回执关联与目标，不留审批口令。超时后绝不把按钮再投递一次。
       const noticeKey=id+key;
@@ -219,6 +241,7 @@ export class BotReceiver {
     } else {
       reason=packet?'waiting':cmd.type==='approval'?'approval':cmd.type==='status'?'status':'help';
     }
+    note(reason==='waiting'?'held':'offline');
     void this.notify(route,to,policy,key,reason);
     return reply;
   }

@@ -1,11 +1,22 @@
 import assert from 'node:assert/strict';
 import { until } from '../../tests/e2e/chrome.mjs';
 
-export async function publicCheck({page,host,bot,post,topic,width,deliveries,fit,snapshot}) {
+export async function publicCheck({page,host,bot,post,topic,width,deliveries,fit,snapshot,diagnostics}) {
   const start=deliveries.length;
   const calls=host.claude.sessions.length;
   const origin='https://hooks.example.org';
   const address='[data-webhook-origin]';
+  const probe='[data-diagnostic-probe]:enabled';
+  const toggle='[data-bot-check]';
+  const refresh='[data-diagnostic-local]:enabled';
+  const row=(label,value)=>'[data-diagnostic-row='+label+'][data-result="'+value+'"]';
+  const initial=diagnostics.calls.length;
+  await page.click(toggle);
+  await page.visible(row('incoming','noEvents'));
+  await page.visible(row('roundTrip','noHelp'));
+  await page.click('[data-diagnostic-domain]');
+  assert.ok(await page.evaluate(s=>document.activeElement===document.querySelector(s),address));
+  assert.equal(diagnostics.calls.length,initial);
   const target=origin+bot.callbackPath;
   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.__callback=text;}}}));
   const set=async value=>{
@@ -15,6 +26,7 @@ export async function publicCheck({page,host,bot,post,topic,width,deliveries,fit
   for (const bad of [origin+'/api/im/?token=sample',origin+':9443']) {
     await set(bad);
     await page.visible(address+'[aria-invalid=true]');
+    assert.ok(await page.evaluate(()=>document.querySelector('[data-diagnostic-probe]').disabled));
     assert.equal(await page.evaluate(()=>document.querySelector('[data-webhook-url]')),null);
     if (bad.includes('9443')) await page.visible('[data-webhook-port]');
   }
@@ -34,6 +46,37 @@ export async function publicCheck({page,host,bot,post,topic,width,deliveries,fit
   await fit();
   await snapshot('bots-url-'+width);
   await page.click('.m-bots__public summary');
+  const bad=await fetch('http://127.0.0.1:'+host.app.getStatus().port+bot.callbackPath,{
+    method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':'synthetic-wrong'},body:'{}',
+  });
+  assert.equal(bad.status,401);
+  await page.click(refresh);
+  await page.visible(row('incoming','bad-signature'));
+  assert.equal((await post({update_id:88,message:{from:{id:55},chat:{id:123},text:'ruddan help'}})).status,200);
+  await page.click(refresh);
+  await page.visible(row('incoming','sender'));
+  assert.equal(diagnostics.calls.length,initial);
+  diagnostics.fail=true;
+  await page.click(probe);
+  await page.visible(row('title','rejected'));
+  assert.equal(diagnostics.calls.length,initial+1);
+  diagnostics.fail=false;
+  diagnostics.address='https://wrong.example.org'+bot.callbackPath;
+  await page.click(probe);
+  await page.visible(row('endpoint','different'));
+  await page.evaluate(()=>document.querySelector('[data-bot-diagnostics]').scrollIntoView({block:'start'}));
+  await fit();
+  await snapshot('bots-mismatch-'+width);
+  diagnostics.address=target;
+  await page.click(probe);
+  await page.visible(row('endpoint','match'));
+  await set('https://other.example.org');
+  assert.equal(await page.evaluate(()=>!!document.querySelector('[data-diagnostic-row=endpoint]')),false);
+  await set(origin);
+  await page.click(probe);
+  await page.visible(row('endpoint','match'));
+  assert.deepEqual(diagnostics.calls.slice(initial),['getMe','getMe','getWebhookInfo','getMe','getWebhookInfo','getMe','getWebhookInfo']);
+  assert.equal(deliveries.length,start);
   const text=await page.evaluate(()=>document.querySelector('[data-webhook-help]').textContent);
   assert.equal(text,'/ruddan help');
   const help={update_id:90,message:{from:{id:17},chat:{id:123},...topic,text}};
@@ -47,4 +90,21 @@ export async function publicCheck({page,host,bot,post,topic,width,deliveries,fit
   await page.evaluate(()=>document.querySelector('[data-webhook-help]').scrollIntoView({block:'center'}));
   await fit();
   await snapshot('bots-check-'+width);
+  await page.click(refresh);
+  await page.visible(row('incoming','duplicate'));
+  await page.visible(row('roundTrip','sent'));
+  await page.click('[data-diagnostic-copy]');
+  await until(()=>page.evaluate(()=>window.__callback?.startsWith('Ruddan · telegram')),'复制排障摘要');
+  const [summary,visible]=await page.evaluate(()=>[window.__callback,document.querySelector('[data-bot-diagnostics]').innerText]);
+  for (const value of [origin,bot.id,bot.projectId,'dummy-private','wrong.example.org','Ruddan_test_bot']) {
+    assert.ok(!summary.includes(value)&&!visible.includes(value));
+  }
+  assert.match(summary,width===320?/平台已受理回复/:/platform accepted the reply/);
+  await page.evaluate(()=>document.querySelector('[data-bot-diagnostics]').scrollIntoView({block:'start'}));
+  await fit();
+  await snapshot('bots-diagnosed-'+width);
+  await page.click(toggle);
+  assert.equal(deliveries.length,start+1);
+  assert.equal(host.claude.sessions.length,calls);
+  assert.equal(diagnostics.calls.length,initial+7);
 }

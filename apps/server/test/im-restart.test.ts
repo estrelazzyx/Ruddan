@@ -205,6 +205,35 @@ it('FR-ORG-07 · 旧版本遗留的可重试启动提示不盖过完成结论，
   assert.deepEqual(writes(),['write:hang']);
 });
 
+it('FR-ORG-07/08 · 恢复刚把派活放回队列又停机，过期项不启动，较新项仍只执行一次',async t=>{
+  const {f,post,restart,settled,writes,list}=await setup(t);
+  const gate=f.pauseNextLaunch();
+  try {
+    await post(81,'run 旧任务');
+    await waitFor(gate.entered,'尚未建对话');
+    await post(82,'run 新任务');
+    const first=f.restart();
+    gate.release();
+    await first;
+    // 启动核对已提交，首轮 setImmediate 尚未从队列取件时再次关闭。
+    const db=f.app.ctx.bots.repo.db;
+    const changed=db.prepare(`UPDATE im_inputs SET at=at-86400000 WHERE state='queued'
+      AND thread IS NULL AND json_extract(content,'$.beforeCreate')=1`).run();
+    assert.equal(changed.changes,1);
+    await restart();
+  } finally {gate.release();}
+  await post(81,'run 旧任务');
+  await post(82,'run 新任务');
+  await settled();
+  assert.deepEqual(writes(),['write:新任务']);
+  assert.equal(list().recent.filter(r=>r.action==='run' && r.state==='stale').length,1);
+  assert.equal(f.app.ctx.bots.repo.db.prepare('SELECT 1 FROM im_inputs WHERE content IS NOT NULL').get(),undefined);
+  await restart();
+  await settled();
+  assert.deepEqual(writes(),['write:新任务']);
+  assert.equal(f.app.orchestrator.listThreads().length,1);
+});
+
 for (const action of ['continue','archive','expire','disable'] as const) {
   it('FR-ORG-07/08 · 已建对话但首条指令未提交时关机，恢复前复核原始条件 · '+action,async t=>{
     const {f,post,restart,list,settled,writes,edit,rule}=await setup(t);

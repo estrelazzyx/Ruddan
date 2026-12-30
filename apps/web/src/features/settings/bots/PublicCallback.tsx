@@ -49,8 +49,9 @@ function PortWarning({en}:{en:boolean}) {
     'Telegram 的 HTTPS 回调仅支持 443、80、88 和 8443 端口。建议使用 443。'}</p>;
 }
 
-function Direct({bot,host,en}:{bot:ImBinding;host:string;en:boolean}) {
-  const [input,set]=useState('');
+interface Address {bot:ImBinding;host:string;input:string;set:(value:string)=>void}
+
+function Direct({bot,host,en,input,set}:Address & {en:boolean}) {
   const origin=publicOrigin(input);
   const setup=directSetup(bot,input,host);
   return <>
@@ -78,14 +79,14 @@ function Direct({bot,host,en}:{bot:ImBinding;host:string;en:boolean}) {
   </>;
 }
 
-export function PublicCallback({bot,host}:{bot:ImBinding;host:string}) {
+export function PublicCallback({bot,host,input,set}:Address) {
   const en=useLocale()==='en';
   const p=bot.platform;
   const cmd=['telegram','discord','slack'].includes(p)?'/ruddan help':'ruddan help';
   const relay=bot.relay;
   const date=(time:number)=>new Date(time).toLocaleString(en?'en':'zh-CN');
   return <>
-    {!relay ? <Direct bot={bot} host={host} en={en}/> :
+    {!relay ? <Direct bot={bot} host={host} en={en} input={input} set={set}/> :
       !relay.url.startsWith('https://') ? <p className="m-form__warning" data-webhook-local="">
         {en?'This loopback URL is for local testing only. Set up HTTPS on the receiver before configuring a real platform.':
           '回环地址只供本机测试。接入真实平台前，请先给收件机配置 HTTPS 地址。'}</p> :

@@ -58,7 +58,7 @@ test('公网回调、机器人 Webhook 和通用定时入口分别可检索，�
   for (const en of [true, false]) {
     const sections: SectionItem[] = [['triggers', en ? 'Scheduled tasks' : '定时任务'], ['bots', en ? 'Chat bots' : '聊天机器人']];
     const targets = settingTargets(sections, en, [], access);
-    for (const query of ['公网回调', 'Caddy', 'HTTPS', 'bot webhook', '机器人Webhook', 'public callback']) {
+    for (const query of ['公网回调', 'Caddy', 'HTTPS', 'bot webhook', '机器人Webhook', 'public callback', '接入自检', '故障排查', 'bot diagnostics', '验签失败']) {
       assert.equal(findSettings(targets, query)[0]?.panel, 'bots', query);
       assert.deepEqual(findSettings(settingTargets(groups, en, [], {...access, host:false}), query), []);
     }

@@ -38,9 +38,8 @@ import { VerificationService } from './verification.ts';
 import { Store } from './store.ts';
 import { Threads } from './threads/index.ts';
 import { Workspace } from './workspace/index.ts';
-import { ChatBots } from './im/service.ts';
-import { workflowEvidence } from './triggers/evidence.ts';
-import { TriggerService, type TriggerClock } from './triggers/service.ts';
+import { localServices } from './local-services.ts';
+import type { TriggerClock } from './triggers/service.ts';
 import { Delegations } from './delegation/service.ts';
 import { closeRaces } from './race/methods.ts';
 
@@ -203,13 +202,12 @@ export function createApp(options: CreateAppOptions): App {
   });
 
   const verification = new VerificationService(orchestrator, searchPath);
-  const bots = new ChatBots(orchestrator, dataDir, options.imFetch ?? fetch);
-  profiles.activeBotAccounts = () => bots.repo.activeAccounts();
-  const triggers = new TriggerService(orchestrator, dataDir, options.triggerClock, workflowEvidence(orchestrator, verification));
-  profiles.activeTriggerAccounts = () => triggers.repo.activeAccounts();
+  const services = localServices(orchestrator, dataDir, verification, options);
+  profiles.activeBotAccounts = services.botAccounts;
+  profiles.activeTriggerAccounts = services.triggerAccounts;
   const ctx: AppContext = {
-    bots,
-    triggers,
+    get bots() { return services.botService(); },
+    get triggers() { return services.triggerService(); },
     firstRun: new FirstRunStore(db),
     telemetry,
     usage,
@@ -230,12 +228,11 @@ export function createApp(options: CreateAppOptions): App {
   };
   orchestrator.recoverRestores();
   ctx.firstRun.recover(ctx);
-  bots.recover();
-  triggers.recover();
+  services.recover();
   telemetry.attach(orchestrator);
 
   const staticDir = resolveStaticDir(options.staticDir === undefined || options.staticDir === null ? null : options.staticDir);
-  const transport = createTransport({ ctx, staticDir, extraOrigins: options.extraOrigins ?? [] });
+  const transport = createTransport({ ctx, staticDir, subscribe: services.subscribe, extraOrigins: options.extraOrigins ?? [] });
   const remote = new RemoteGateway({
     ctx,
     staticDir,
@@ -256,7 +253,7 @@ export function createApp(options: CreateAppOptions): App {
     return syncing;
   };
   const unsubscribeSettings = settings.subscribe((next, changed) => {
-    if (changed.includes('notifications')) bots.settingsChanged();
+    if (changed.includes('notifications')) services.settingsChanged();
     if (changed.includes('worktreeCleanup') || changed.includes('keepDays')) workspace.retention.reconcile(next);
     if (changed.includes('idleReclaimMs')) threads.setIdlePolicy(next.idleReclaimMs);
     if (changed.includes('keepAwake') && transport.server.listening) keepAwake.setEnabled(next.keepAwake === true);
@@ -307,7 +304,7 @@ export function createApp(options: CreateAppOptions): App {
       threads.reclaimer.stop();
       ctx.prWatch.close();
       // 在第一次等待前就取消旧主机的推送，避免停机期间刚读完凭据的任务继续发送。
-      await Promise.all([closeRaces(ctx), ctx.notifications.close(), bots.close(), triggers.close(), keepAwake.close(), workspace.retention.close(), ctx.usage.close(), orchestrator.closeChanges(),
+      await Promise.all([closeRaces(ctx), ctx.notifications.close(), services.close(), keepAwake.close(), workspace.retention.close(), ctx.usage.close(), orchestrator.closeChanges(),
         workspace.installations.close()]);
       await delegation.close();
       await ctx.autoMerge.close();

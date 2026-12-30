@@ -55,7 +55,8 @@ async function serve(receiver:BotReceiver,req:IncomingMessage,res:ServerResponse
   const delivery=await receiver.pull(id,packet,guard.signal);
   if (res.destroyed) return;
   res.writeHead(200,{'content-type':'application/json','x-content-type-options':'nosniff'});
-  res.end(JSON.stringify({nonce:packet.nonce,revision:packet.policy.revision,delivery}));
+  const signal=packet.diagnostics===true?receiver.latestSignal(id,packet.policy.revision):undefined;
+  res.end(JSON.stringify({nonce:packet.nonce,revision:packet.policy.revision,delivery,signal}));
 }
 
 /** 仅本机回环。TLS 终止和公网路径由自托管者控制，绝不挂载主机的管理、静态资源或 WS 路由。 */

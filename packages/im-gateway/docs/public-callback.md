@@ -40,6 +40,28 @@ Slack 在讨论串内请先提及机器人，再发 `ruddan help`。斜杠命令
 
 首次握手只用于平台核对 URL。收到帮助命令和平台受理出站回复是两项不同的证据。打开 **接入与记录**，查看当前配置的时间，再回原会话核对实际回复。保存新配置后只统计新版本的收发，旧记录仍留在历史中。确认通过后，再按需要用 `run` 执行真实任务或用 `status` 查询任务。
 
+## 接入自检与故障排查
+
+在执行主机打开 **设置 → 聊天机器人 → 接入与记录 → 接入自检与故障排查**，也可在设置里搜索“验签失败”或“接入自检”。配对设备没有这个管理入口。
+
+1. **刷新本机记录**只读当前主机的数据。接收端仅在内存中保留每个绑定当前版本最近一次回调的分类和时间，15 分钟后不再显示。即使签名不对、会话不在名单或成员缺权，也能看到原因。没有回调时，先检查事件订阅、证书与代理转发。未到达此入口的请求没有本机证据。
+2. **检查平台**会用已保存的凭据联系固定的官方接口，可能申请临时访问令牌。不会修改平台注册、发送消息或启动任务。仅限已保存且启用的机器人。换绑、暂停或删除会中止检查。
+3. 在授权会话用允许派活的账号发送界面显示的帮助命令，再刷新本机记录。核对“帮助回复”时间和结果，回到原会话确认是否可见。帮助回复与请求逐条关联，别的通知成功不能替代它。格式错误也可能触发帮助。平台受理不能证明成员已读。
+4. **复制排障摘要**仅含平台类型、结论、处理建议和时间。摘要不含真实地址、路径、密钥、成员 ID、原文或平台原始报错。不要直接转发整页截图、配置文件或代理日志。
+
+| 平台 | 主动核对的内容 | 仍需人工确认 |
+| --- | --- | --- |
+| Telegram | [getMe](https://core.telegram.org/bots/api#getme) 核对身份和已填用户名，[getWebhookInfo](https://core.telegram.org/bots/api#getwebhookinfo) 检查登记地址、更新类型、积压和历史错误时间 | secret_token、群组收发及按钮回调 |
+| Discord | [Get Current Application](https://docs.discord.com/developers/resources/application#get-current-application) 核对应用编号、公钥及可用的交互地址 | PING、命令注册、安装范围和频道权限 |
+| Slack | [auth.test](https://docs.slack.dev/reference/methods/auth.test/) 核对令牌与机器人身份 | 事件、交互、命令三处 URL 与所需权限 |
+| 飞书 | [自建应用令牌](https://open.feishu.cn/document/server-docs/authentication-management/access-token/tenant_access_token_internal) | 应用发布、事件和卡片订阅、加密配置 |
+| 钉钉 | [企业内部应用令牌](https://open.dingtalk.com/document/orgapp/obtain-the-access_token-of-an-internal-app) | HTTP 消息接收、机器人编码、卡片模板路由 |
+| 企业微信 | [应用访问凭证](https://developer.work.weixin.qq.com/document/path/91039) | 可信 IP、应用可见范围、GET 验证及消息推送 |
+
+直连 Telegram、Discord 可在**公网 HTTPS 地址**输入域名。检查只作登记地址比较，不访问这个域名。留空只能核对路径。收件机模式使用保存的 HTTPS 地址。地址一致仍需实测收发。出现不符时请先核对原应用和绑定，避免改变仍在使用的回调。
+
+收件机通过原连接返回入口状态，等下一轮轮询后再刷新。旧收件机仍可收发，但不提供入口拒绝原因。收件机独立发出的离线帮助不算主机帮助回执。两台机器均离线时，需要先查平台投递记录。审批不会在主机恢复后自动执行。
+
 ## 故障定位
 
 | 看到的现象 | 下一步 |

@@ -1,5 +1,5 @@
 import { createHash, createHmac } from 'node:crypto';
-import type { ImPlatform } from '@marina/contracts';
+import type { ImPlatform, ImSignalCode } from '@marina/contracts';
 import type { CallbackRequest, Command, PlatformConfig, PlatformEvent } from '@marina/im-gateway';
 import { platformConfigFields } from '@marina/im-gateway/config';
 
@@ -34,6 +34,8 @@ export interface Pull {
   ack?:string;
   /** 新进程先核对绑定，然后才进入长轮询。 */
   hello?:boolean;
+  /** Optional, only on hosts that can display the latest receipt classification. */
+  diagnostics?:boolean;
 }
 /** 两端以各自配置核对绑定，平台凭据不会随轮询传输。 */
 export function installation(token:string,config:PlatformConfig,nonce:string) {
@@ -84,11 +86,18 @@ export function original(copy:RequestCopy):CallbackRequest {
 }
 
 type Parsers=Pick<typeof import('@marina/im-gateway'),'parseApprovalValue'|'parseCommand'>;
-export function commandOf(rule:Pick<Policy,'platform'|'chatIds'|'approverIds'|'senderIds'>, event:PlatformEvent, parsers:Parsers):Command|null {
-  if (!event.userId || !event.eventId || event.platform!==rule.platform || !rule.chatIds.includes(event.chatId)) return null;
+export function commandOf(rule:Pick<Policy,'platform'|'chatIds'|'approverIds'|'senderIds'>, event:PlatformEvent,
+  parsers:Parsers, observe?:(code:ImSignalCode)=>void):Command|null {
+  const reject=(reason:ImSignalCode)=>{ observe?.(reason); return null; };
+  if (event.kind==='challenge' || event.kind==='ignored') return reject(event.kind);
+  if (!event.userId || !event.eventId || event.platform!==rule.platform) return reject('noActor');
+  if (!rule.chatIds.includes(event.chatId)) return reject('chat');
   const {parseCommand,parseApprovalValue}=parsers;
   const cmd=event.kind==='callback'?parseApprovalValue(event.text):event.kind==='message'?parseCommand(event.text):null;
-  if (!cmd || !(cmd.type==='approval'?rule.approverIds:rule.senderIds).includes(event.userId)) return null;
+  if (!cmd) return reject('command');
+  if (cmd.type==='approval') {
+    if (!rule.approverIds.includes(event.userId)) return reject('approver');
+  } else if (!rule.senderIds.includes(event.userId)) return reject('sender');
   return cmd;
 }
 export function validRun(prompt:string):boolean {

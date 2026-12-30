@@ -1,6 +1,6 @@
 import { RpcError, type TriggerMethods } from '@marina/contracts';
 import type { AppContext, Connection } from '../rpc.ts';
-import { checked } from './rules.ts';
+import { checked } from './params.ts';
 
 function local(ctx: AppContext, conn: Connection) {
   if (conn.sessionId !== undefined || conn.transport || conn.restrictToThread !== undefined) {

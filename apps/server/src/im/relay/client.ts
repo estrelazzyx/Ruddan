@@ -1,3 +1,5 @@
+import type { ImSignal } from '@marina/contracts';
+import { readSignal } from '../signals.ts';
 import { randomInt, randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Bindings, Rule } from '../bindings.ts';
@@ -11,6 +13,8 @@ interface Connection {
   done:Promise<void>;
   nonce?:string;
   emptyAt?:number;
+  diagnostics?:boolean;
+  latest?:ImSignal;
 }
 
 type Accept=(rule:Rule,req:CallbackRequest,delivery:Delivery)=>PlatformReply;
@@ -22,7 +26,7 @@ function policyOf(repo:Bindings,rule:Rule):Policy {
 }
 function invalid():never { throw new Error('收件机响应无法核对'); }
 
-async function read(response:Response,signal:AbortSignal):Promise<{nonce:string;revision:string;delivery:Delivery|null}> {
+async function read(response:Response,signal:AbortSignal):Promise<{nonce:string;revision:string;delivery:Delivery|null;signal?:unknown}> {
   const stream=response.body?.getReader();
   if (!stream || response.status!==200 || Number(response.headers.get('content-length'))>BATCH_BYTES) {
     void stream?.cancel().catch(()=>{});
@@ -86,6 +90,11 @@ export class ReceiverClient {
     const elapsed=Date.now()-conn.emptyAt;
     return elapsed>=0 && elapsed<21_000;
   }
+  diagnostic(rule:Rule) {
+    const conn=this.running.get(rule.id);
+    if (!conn || conn.rule.revision!==rule.revision) return;
+    return {supported:conn.diagnostics,signal:readSignal(conn.latest,this.repo.core.now())};
+  }
   sync(id:string) {
     if (this.closed) return;
     const prev=this.running.get(id);
@@ -122,13 +131,15 @@ export class ReceiverClient {
         c.nonce=nonce;
         const bundle=this.repo.bundle(rule);
         if (!bundle || bundle.relay?.token!==c.link.token || bundle.relay.url!==c.link.url) invalid();
-        const request:Pull={nonce,installation:installation(c.link.token,bundle.config,nonce),policy:policyOf(this.repo,rule),hello,ack};
+        const request:Pull={nonce,installation:installation(c.link.token,bundle.config,nonce),policy:policyOf(this.repo,rule),hello,ack,diagnostics:true};
         const deadline=AbortSignal.any([signal,AbortSignal.timeout(21_000)]);
         const response=await exchange(this.request,c,request,deadline);
         const result=await read(response,deadline);
         deadline.throwIfAborted();
         if (!this.repo.live(rule.id,rule.revision)) break;
         if (result.nonce!==request.nonce || result.revision!==rule.revision) invalid();
+        c.diagnostics=Object.hasOwn(result,'signal');
+        c.latest=readSignal(result.signal,this.repo.core.now());
         const delivery=result.delivery;
         c.emptyAt=delivery===null && Date.now()-before<=21_000 ? Date.now() : undefined;
         ack=undefined;

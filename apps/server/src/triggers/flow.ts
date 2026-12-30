@@ -24,16 +24,6 @@ export class TriggerFlows {
   constructor(repo: TriggerRepository) {
     this.repo = repo;
     this.db = repo.db;
-    repo.core.store.db.ensureSchema('trigger_flows', [`
-      CREATE TABLE trigger_flows (
-        rootId TEXT PRIMARY KEY, ruleId TEXT NOT NULL, revision TEXT NOT NULL, token TEXT NOT NULL,
-        runId TEXT UNIQUE, phase TEXT NOT NULL, total INTEGER NOT NULL, trace TEXT NOT NULL, proof TEXT
-      );
-      CREATE INDEX flow_open ON trigger_flows(ruleId) WHERE phase!='done';
-      DROP INDEX trigger_schedule;
-      CREATE UNIQUE INDEX trigger_schedule ON trigger_runs(ruleId,revision,scheduledAt)
-        WHERE kind IN ('scheduled','catchUp');
-    `]);
   }
 
   attach(item: StoredRule, id: string) {

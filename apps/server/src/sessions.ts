@@ -390,7 +390,10 @@ export class SessionRunner {
       failed.push({ type: 'error', message });
       state = { state: 'failed', reason: 'delivery-rejected' };
     } else if (!writing && (effect.type === 'send' || effect.type === 'respond' || effect.type === 'startTerminal')) {
-      failed.push({ type: 'error', message });
+      // inbox.resolved 只证明本机记录了决定。驱动抛错时不能声称它已收到，也不能重新审批。
+      failed.push(effect.type === 'respond'
+        ? { type: 'error', message: '无法确认智能体是否收到答复，请核对原会话。', responseUnconfirmed: true }
+        : { type: 'error', message });
       // 会话起不来，或工作区没准备好，是线程真的坏了。
       if (released || !this.live.has(threadId)) state = { state: 'failed', reason: reason ?? 'spawn-failed' };
     }

@@ -1,7 +1,7 @@
 import { RpcError, type ImMethods } from '@marina/contracts';
 import { recordOf, textOf } from '../params.ts';
 import type { AppContext, Connection } from '../rpc.ts';
-import { revision } from './bindings.ts';
+import { revision } from './params.ts';
 
 function local(ctx:AppContext, conn:Connection) {
   if (conn.sessionId!==undefined || conn.transport || conn.restrictToThread!==undefined) {
@@ -13,6 +13,7 @@ type Handlers = {
   [K in keyof ImMethods]:(ctx:AppContext, conn:Connection, params:unknown)=>ImMethods[K]['result']|Promise<ImMethods[K]['result']>;
 };
 export const botHandlers: Handlers = {
+  'im.diagnose':(ctx,conn,raw)=>local(ctx,conn).diagnostics.check(raw),
   'im.list':(ctx,conn)=>{
     const bots = local(ctx,conn);
     return bots.repo.list('http://127.0.0.1:'+ctx.getStatus().port);

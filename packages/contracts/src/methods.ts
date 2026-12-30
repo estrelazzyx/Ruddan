@@ -115,6 +115,7 @@ export const METHOD_META = {
   'trigger.setEnabled': { scopes: ['settings:write', 'session:manage'], access: 'session', threadScoped: false },
   'trigger.decide': { scopes: ['settings:write', 'session:manage'], access: 'session', threadScoped: false },
   'trigger.remove': { scopes: ['settings:write', 'session:manage'], access: 'session', threadScoped: false },
+  'im.diagnose': { scopes: ['settings:write', 'session:manage'], access: 'session', threadScoped: false },
   'im.list': { scopes: ['settings:write', 'session:manage'], access: 'session', threadScoped: false },
   'im.save': { scopes: ['settings:write', 'session:manage'], access: 'session', threadScoped: false },
   'im.remove': { scopes: ['settings:write', 'session:manage'], access: 'session', threadScoped: false },

@@ -28,8 +28,10 @@ export class TriggerProgress {
   forget(thread: string) { this.active.delete(thread); }
 
   private observe({ threadId, payload }: EventEnvelope) {
-    if (!this.active.has(threadId) || this.dirty.has(threadId) || !['thread.state', 'permission.request', 'question',
-      'inbox.resolved', 'turn.end', 'thread.archived', 'session.exited', 'turn.started', 'message.delivery'].includes(payload.type)) return;
+    if (!this.active.has(threadId) || this.dirty.has(threadId)) return;
+    if (!(payload.type === 'error' && payload.responseUnconfirmed) &&
+        !['thread.state', 'permission.request', 'question', 'inbox.resolved', 'turn.end', 'thread.archived',
+          'session.exited', 'turn.started', 'message.delivery'].includes(payload.type)) return;
     this.dirty.add(threadId);
     queueMicrotask(() => {
       this.dirty.delete(threadId);
@@ -48,13 +50,17 @@ export class TriggerProgress {
     const firstMessage = triggerSendId(String(row.id));
     const events = db.prepare(`SELECT seq,payload FROM events WHERE stream_id=? AND seq>? AND
       json_extract(payload,'$.type') IN ('thread.state','permission.request','question','inbox.resolved',
-      'turn.end','thread.archived','session.exited','turn.started','message.delivery') ORDER BY seq`).all(thread, after);
+      'turn.end','thread.archived','session.exited','turn.started','message.delivery','error') ORDER BY seq`).all(thread, after);
     if (!events.length) return;
     let state = row.state as TriggerRunState;
     let cursor = Number(row.cursor);
     for (const event of events) {
       const payload = JSON.parse(String(event.payload)) as ThreadEventPayload;
       cursor = Math.max(cursor, Number(event.seq));
+      if (payload.type === 'error' && payload.responseUnconfirmed) {
+        state = 'unconfirmed';
+        break;
+      }
       if (payload.type === 'message.delivery' && payload.messageId === firstMessage && payload.state !== 'sent') {
         state = payload.state === 'failed' ? 'failed' : 'unconfirmed';
         break;

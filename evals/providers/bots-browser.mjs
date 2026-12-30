@@ -30,8 +30,19 @@ const choose = async (page, selector, value) => {
 
 it('聊天机器人 · 接入六个平台，绑定具体版本、派活、成员审批和暂停回调', async t => {
   const deliveries = [];
+  const diagnostics={calls:[],address:'',fail:false};
   const host = await jobHost(t, {staticDir, imFetch:async (url, init) => {
-    assert.equal(String(url),'https://api.telegram.org/bot'+credentials.botToken+'/sendMessage');
+    const api='https://api.telegram.org/bot'+credentials.botToken+'/';
+    if (String(url)===api+'getMe') {
+      diagnostics.calls.push('getMe');
+      return diagnostics.fail?new Response('dummy-private',{status:401}):
+        Response.json({ok:true,result:{is_bot:true,id:8765000,username:credentials.botUsername}});
+    }
+    if (String(url)===api+'getWebhookInfo') {
+      diagnostics.calls.push('getWebhookInfo');
+      return Response.json({ok:true,result:{url:diagnostics.address,pending_update_count:0,last_error_message:'dummy-private'}});
+    }
+    assert.equal(String(url),api+'sendMessage');
     deliveries.push(JSON.parse(String(init?.body)));
     return Response.json({ok:true});
   }}, [], ['claude']);
@@ -132,7 +143,7 @@ it('聊天机器人 · 接入六个平台，绑定具体版本、派活、成员
       const topic=width===320?{is_topic_message:true,message_thread_id:42}:{};
       const instructions=await page.evaluate(()=>document.querySelector('[data-bot-topic=telegram]')?.innerText);
       assert.match(instructions,width===320?/原话题/:/that topic/);
-      await publicCheck({page,host,bot,post,topic,width,deliveries,fit,snapshot});
+      await publicCheck({page,host,bot,post,topic,width,deliveries,fit,snapshot,diagnostics});
       const task = {update_id:101,message:{from:{id:17},chat:{id:123},...topic,text:'/ruddan run ask-permission'}};
       assert.equal((await post(task)).ok,true);
       const card = () => deliveries.slice(start).find(a=>a.reply_markup);
@@ -530,8 +541,23 @@ it('FR-ORG-15 · 主机关闭时收件，重开只显示摘要，本机核对、
     await phone.visible('[data-offline-account]');
     const discarded=()=>replies.filter(row=>row.text?.includes('已丢弃'));
     await phone.evaluate(()=>{window.confirm=msg=>{window.discardCancelled=msg; return false;};});
-    await phone.click('[data-offline-discard]');
-    await phone.wait(()=>window.discardCancelled && !!document.querySelector('[data-bot-inspect]'),'取消丢弃仍保留核对页');
+    // 两个窗口收到列表变化时暂缓回读。已打开的待办仍能进入确认，取消不会产生任何写入。
+    const repo=f.app.ctx.bots.repo;
+    const original=repo.list.bind(repo);
+    const gate=Promise.withResolvers();
+    let reads=0;
+    const delayed=t.mock.method(repo,'list',url=>{
+      const value=original(url);
+      if(!url)return value;
+      reads++;
+      return gate.promise.then(()=>value);
+    });
+    try {
+      repo.changed();
+      await until(()=>reads>=2,'双窗口收到后台刷新');
+      await phone.click('[data-offline-discard]');
+      await phone.wait(()=>window.discardCancelled && !!document.querySelector('[data-bot-inspect]'),'取消丢弃仍保留核对页');
+    } finally { delayed.mock.restore();gate.resolve(); }
     assert.match(await phone.evaluate(()=>window.discardCancelled),/原会话.*不含任务内容/);
     assert.equal(discarded().length,0);
     assert.equal(list().offline.length,1);

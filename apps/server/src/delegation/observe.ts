@@ -51,6 +51,10 @@ export function observeTask(journal: TaskJournal, row: RecordTask) {
       continue;
     }
     if (p.type === 'session.started') started();
+    if (p.type === 'error' && p.responseUnconfirmed) {
+      ledger.markUnknown(id, attempt, '智能体未确认收到答复，请先核实子对话。');
+      break;
+    }
     if (p.type === 'error') error = p.message.slice(0, 380);
     if (p.type === 'message.delivery' && p.messageId === 'rd-task-send-' + attempt) {
       if (p.state === 'unconfirmed') {

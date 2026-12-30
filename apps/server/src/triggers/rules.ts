@@ -3,12 +3,9 @@ import { computeDue, nextRun, parseCron, previousRun } from '@marina/trigger-cor
 import { agentSpec } from '../managed.ts';
 import type { Orchestrator } from '../orchestrator/index.ts';
 import { invalid, optionalInt, optionalText, recordOf, textOf, type Params } from '../params.ts';
+import { checked } from './params.ts';
 
-export function checked(raw: unknown, fields: string[]) {
-  const p = recordOf(raw);
-  if (Object.keys(p).some(key => !fields.includes(key))) invalid('包含不支持的任务设置。');
-  return p;
-}
+export { checked };
 
 export function editOf(p: Params): TriggerEdit {
   return { id: textOf(p, 'id'), expectedRevision: textOf(p, 'expectedRevision') };

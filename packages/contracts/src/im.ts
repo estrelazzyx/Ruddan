@@ -92,7 +92,34 @@ export interface ImRevision { id: string; expectedRevision: string }
 type ReceiverAddress = { url: string; token: string };
 export type ReceiverCheck = 'ready' | 'saved' | 'busy' | 'identity' | 'credentials' | 'clock' | 'route' |
   'callback' | 'callbackGet' | 'unreachable' | 'timeout' | 'sourceUnavailable' | 'syncing' | 'useNewCode';
+/** 跨进程只传下列固定诊断码与时刻。平台报文、账号、地址及原始报错不进入报告。 */
+export type ImProbeFailure = 'rejected'|'forbidden'|'ip'|'throttled'|'timeout'|'unavailable'|'invalid'|'network';
+export interface ImPlatformCheck {
+  auth:'ok'|ImProbeFailure;
+  registration:'unknown'|'manual'|'match'|'path'|'missing'|'different';
+  registrationError?:ImProbeFailure;
+  warnings:('username'|'identity'|'publicKey'|'messages'|'buttons'|'pending'|'notBot')[];
+  lastErrorAt?:number;
+}
+
+export type ImSignalCode = 'bad-signature'|'stale-timestamp'|'malformed'|'decrypt-failed'|'unconfigured'
+  |'challenge'|'ignored'|'noActor'|'chat'|'sender'|'approver'|'command'|'cardsOff'|'duplicate'
+  |'rateLimited'|'accepted'|'held'|'offline'|'forwarded'|'invalidRun'|'compressed'|'tooLarge'|'proxy'|'wrongRoute';
+export interface ImSignal { code:ImSignalCode; at:number }
+export interface ImDiagnostics {
+  checkedAt:number;
+  enabled:boolean;
+  credentialsReady:boolean;
+  receiver?:'online'|'connecting'|'offline'|'paused';
+  receiverSignals?:boolean;
+  /** 最新一次投递的入口结果，与本次帮助指令的实际处理情况分开。 */
+  incoming?:ImSignal;
+  lastHelp?:{at:number; input:ImActivityState; reply?:ImActivityState};
+  latestDelivery?:{at:number; state:ImActivityState};
+  platform?:ImPlatformCheck;
+}
 export interface ImMethods {
+  'im.diagnose': { params:ImRevision & ({mode:'local'} | {mode:'platform';origin?:string}); result:ImDiagnostics };
   'im.list': { params: Record<string, never>; result: ImListing };
   'im.save': {
     params: { binding: ImRule; credentials?: Record<string,string>; edit?: ImRevision; commandId: string;

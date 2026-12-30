@@ -73,7 +73,8 @@ export class Delegations {
     if (payload.type === 'message.delivery' && payload.messageId.startsWith('rd-mail-')) {
       receipt(this.journal, threadId, payload.messageId, payload.state);
     }
-    if (!['session.started','thread.state','turn.end','session.exited','message.delivery','permission.request','question','inbox.resolved'].includes(payload.type)) return;
+    if (!(payload.type === 'error' && payload.responseUnconfirmed) &&
+        !['session.started','thread.state','turn.end','session.exited','message.delivery','permission.request','question','inbox.resolved'].includes(payload.type)) return;
     if (this.dirty.has(threadId)) return;
     this.dirty.add(threadId);
     // 在当前提交的一批事实全部可见之后处理，避免 session.exited 盖过同批次的 spawn-failed。

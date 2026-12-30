@@ -1,14 +1,18 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { RpcError, type BrowserPush, type PushStatus } from '@marina/contracts';
 import { isQuietHours, renderContent, type NotificationContent } from '@marina/notify-core';
-import { createWebPushSender, DEFAULT_URGENCY, encryptPayload, fromBase64url, generateVapidKeyPair,
-  serializeMessage, type FetchLike, type PushSubscription, type VapidKeyPair } from '@marina/notify-webpush';
+import { createRequire } from 'node:module';
+import type { FetchLike, PushSubscription, VapidKeyPair } from '@marina/notify-webpush';
 import type { AuthService } from '@marina/remote-auth';
 import { invalid, recordOf, textOf } from '../params.ts';
 import type { Connection } from '../rpc.ts';
 import type { SettingsStore } from '../settings.ts';
 import type { NoticeQueue } from './queue.ts';
 import { systemVault, type PushVault } from './vault.ts';
+
+// 读取通知和订阅状态无需装入浏览器推送协议。订阅检查与实际发送仍使用同一个实现。
+const load = createRequire(import.meta.url);
+const webPush = () => load('@marina/notify-webpush') as typeof import('@marina/notify-webpush');
 
 export type PushServices = { vault?: PushVault; fetch?: FetchLike };
 type Config = { id: string; subject: string; public_key: string };
@@ -44,6 +48,7 @@ function checked(raw: BrowserPush) {
   const keys = recordOf(raw.keys);
   const p256dh = textOf(keys, 'p256dh', 128);
   const auth = textOf(keys, 'auth', 48);
+  const { fromBase64url, encryptPayload } = webPush();
   if (fromBase64url(auth)?.length !== 16 || fromBase64url(p256dh)?.length !== 65) invalid('订阅密钥格式不正确');
   try { encryptPayload(new Uint8Array(0), { p256dh, auth }); }
   catch { invalid('订阅密钥无效'); }
@@ -191,7 +196,7 @@ export class PushDelivery {
       if (config) this.db.prepare('UPDATE push_host SET subject=?').run(valid);
       else {
         const generation = this.generation;
-        const pair = generateVapidKeyPair();
+        const pair = webPush().generateVapidKeyPair();
         await this.store(pair, id => {
           if (generation !== this.generation) throw new RpcError('conflict', '主机推送已停用');
           this.db.prepare('INSERT INTO push_host VALUES(1,?,?,?)').run(id, valid, pair.publicKey);
@@ -252,6 +257,7 @@ export class PushDelivery {
     const sparse = records.at(-1)!.revision - afterCursor !== records.length;
     const positions = sparse && records.length <= 512 ? records.map(r => r.revision - afterCursor).join('.') : '';
     const offsets = positions && positions.length <= 1024 ? positions : null;
+    const { createWebPushSender, DEFAULT_URGENCY, serializeMessage } = webPush();
     const sender = createWebPushSender({ vapid, subject: active.subject, fetch: this.request });
     const outcome = await sender.send({ ...subscription, id, createdAt: 0, deviceId: null, expiresAt: live.expires },
       serializeMessage(sparse ? { ...message, offsets } : message, null), { urgency: DEFAULT_URGENCY[content.kind], topic: content.kind });

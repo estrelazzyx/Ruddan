@@ -4,6 +4,7 @@
  */
 export { platformConfigFields, validatePlatformConfig } from './platforms/config.ts';
 export { receivePlatform, sendPlatform } from './platforms/index.ts';
+export { checkPlatform } from './platforms/diagnostics.ts';
 export { PlatformDeliveryError } from './platforms/http.ts';
 export type {
   CallbackRequest, PlatformConfig, PlatformDelivery, PlatformEvent, PlatformKey, PlatformReceipt, PlatformReply, SendOptions,
