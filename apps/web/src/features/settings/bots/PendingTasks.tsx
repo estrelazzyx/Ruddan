@@ -33,7 +33,8 @@ function Inspect({ entry, resolve, busy, dismiss }: Controls & {entry: Review; d
     if (busy || refreshing) return;
     if (decision === 'start' && (!data || error || !account || profiles.refreshing || item.expiresAt <= Date.now())) return;
     if (decision === 'discard' && !window.confirm(en
-      ? 'Discard this offline task? It will not run.' : '丢弃这条离线任务？丢弃后不会执行。')) return;
+      ? 'Discard this offline task? The bot will reply in the original chat that it did not run. The reply omits task details.'
+      : '丢弃这条离线任务？机器人会在原会话回复任务已丢弃、未启动，不含任务内容。')) return;
     resolve({ ...args, decision });
     dismiss();
   };

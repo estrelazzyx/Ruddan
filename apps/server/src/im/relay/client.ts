@@ -10,6 +10,7 @@ interface Connection {
   stop:AbortController;
   done:Promise<void>;
   nonce?:string;
+  emptyAt?:number;
 }
 
 type Accept=(rule:Rule,req:CallbackRequest,delivery:Delivery)=>PlatformReply;
@@ -78,6 +79,13 @@ export class ReceiverClient {
       this.sync(String(row.id));
     }
   }
+  /** 新收件机只接新任务。等到原机明确交完待办，并且没有断开或停留在睡眠前的状态。 */
+  drained(rule:Rule) {
+    const conn=this.running.get(rule.id);
+    if (!conn || conn.rule.revision!==rule.revision || !conn.emptyAt) return false;
+    const elapsed=Date.now()-conn.emptyAt;
+    return elapsed>=0 && elapsed<21_000;
+  }
   sync(id:string) {
     if (this.closed) return;
     const prev=this.running.get(id);
@@ -122,6 +130,7 @@ export class ReceiverClient {
         if (!this.repo.live(rule.id,rule.revision)) break;
         if (result.nonce!==request.nonce || result.revision!==rule.revision) invalid();
         const delivery=result.delivery;
+        c.emptyAt=delivery===null && Date.now()-before<=21_000 ? Date.now() : undefined;
         ack=undefined;
         if (delivery!==null) {
           const age=this.repo.core.now()-delivery.at;
@@ -139,6 +148,7 @@ export class ReceiverClient {
         if (!hello && !delivery && Date.now()-before<500) await delay(500,undefined,{signal,ref:false});
         hello=false;
       } catch {
+        c.emptyAt=undefined;
         if (signal.aborted || this.closed) break;
         this.repo.connection(rule.id,'offline');
         hello=true;

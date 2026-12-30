@@ -59,7 +59,8 @@ function BaseDialog(props: BaseDialogProps): JSX.Element {
       className={cx(`m-${kind}`, extraClassName, className)}
       aria-labelledby={titleId}
       onCancel={event => {
-        if (!props.historyBacked || event.defaultPrevented || event.target !== event.currentTarget) return;
+        // 连续按 Esc 时，浏览器可能不允许阻止关闭。此时只在原生 close 中后退一次。
+        if (!props.historyBacked || !event.cancelable || event.defaultPrevented || event.target !== event.currentTarget) return;
         event.preventDefault();
         if (open) onClose();
       }}

@@ -22,11 +22,12 @@ async function capture(page, selector, name) {
   }
 }
 
-it('FR-GIT-05 · 子对话的 PR 在本机明确选择主对话接收，触发一次后从桌面停止',async t => {
+it('FR-GIT-05 · 主对话接收子任务 PR 提醒，跨设备确认停止、待审批、回执不明和拒收',async t => {
   let reads=0;
+  const reviews=[];
   const host = await jobHost(t,{staticDir:resolve('apps/web/dist'), readWatchedPr:async pr=>{
     reads++;
-    return {...pr,hasConflicts:true,snapshot:{...pr.snapshot,id:randomUUID(),at:Date.now()}};
+    return {...pr,hasConflicts:true,snapshot:{...pr.snapshot,id:randomUUID(),at:Date.now(),reviewIds:[...reviews]}};
   }});
   const title = '发布前检查 · ' + 'R'.repeat(85);
   const {thread:parent} = await host.call('thread.create',{
@@ -97,5 +98,84 @@ it('FR-GIT-05 · 子对话的 PR 在本机明确选择主对话接收，触发�
     assert.match(await english.evaluate(()=>document.querySelector('[data-watch-start]').textContent),/parent/i);
     assert.equal((await status()).state,'off');
     assert.equal(reads,1);
+    // 再用这一份 PR 和同一个智能体，确认通知只有实际送达后才计次。
+    const reopen=async page=>{
+      await page.activate();
+      await page.visible('[data-watch-parent] a');
+      const hit=await page.evaluate(()=>{
+        const link=document.querySelector('[data-watch-parent] a');
+        link.scrollIntoView({block:'center',behavior:'instant'});
+        const r=link.getBoundingClientRect();
+        const center=r.x+r.width/2;
+        let gaps=0;
+        for(let y=r.top+1; y<r.bottom-1; y++){
+          if(!link.contains(document.elementFromPoint(center,y))) gaps++;
+        }
+        return {gaps,height:r.height};
+      });
+      assert.equal(hit.gaps,0,'主对话标题换行后触区应连续');
+      assert.ok(hit.height>=44,'主对话标题触区高度');
+      await page.click('[data-watch-parent] a');
+      await page.visible('.m-composer__textarea');
+      await page.back();
+      await page.visible('[data-pr-watch]');
+    };
+    const worker=host.claude.sessions[0];
+    const receipt=Promise.withResolvers();
+    const notices=[];
+    await english.click('[data-watch-start]');
+    await english.visible('[data-pr-watch=watching]');
+    await host.call('thread.send',{threadId:parent.id,text:'ask-permission',clientMessageId:randomUUID()});
+    const approvals=()=>host.app.orchestrator.store.listOpenInboxItems(parent.id);
+    await until(()=>approvals().length===1,'主对话待审批');
+    reviews.push('r1');
+    await host.app.ctx.prWatch.tick();
+    await reopen(english);
+    await english.visible('[data-watch-deferred=approval]');
+    await capture(english,'[data-watch-deferred]','pr-watch-approval-375');
+    assert.equal(approvals().length,1);
+    assert.equal((await status()).wakes,0);
+    await host.call('inbox.resolve',{itemId:approvals()[0].id,response:{optionId:'deny'}});
+    await until(()=>worker.received.at(-1)?.endsWith(':deny'),'仅接受用户答复');
+    worker.finishTurn();
+    await until(()=>host.app.orchestrator.getThread(parent.id)?.status==='idle','审批回合结束');
+    worker.writeWithReceipt=text=>{notices.push(text);return receipt.promise;};
+    await host.app.ctx.prWatch.tick();
+    await until(()=>notices.length===1,'发出了评审提醒');
+    await reopen(english);
+    await english.visible('[data-watch-receipt]');
+    assert.equal((await status()).wakes,0);
+    await capture(english,'[data-watch-receipt]','pr-watch-waiting-375');
+    receipt.resolve({state:'unconfirmed',detail:'模拟中断'});
+    await until(async ()=>(await status()).reason==='unconfirmed','未确认回执已暂停');
+    await reopen(english);
+    await english.visible('[data-pr-watch=paused] [data-watch-reason=unconfirmed]');
+    assert.match(await english.evaluate(()=>document.querySelector('[data-watch-reason]').textContent),/unknown/i);
+    await capture(english,'[data-watch-reason]','pr-watch-unknown-375');
+    await host.app.ctx.prWatch.tick();
+    assert.equal(notices.length,1);
+    worker.finishTurn();
+    await until(()=>host.app.orchestrator.getThread(parent.id)?.status==='idle','人工核对回合已结束');
+    await english.evaluate(()=>localStorage.setItem('marina.device.v1',JSON.stringify({locale:'zh-CN'})));
+    await reopen(phone);
+    await phone.visible('[data-watch-reason=unconfirmed]');
+    await phone.click('[data-watch-options]');
+    await phone.click('[data-watch-start]');
+    await phone.visible('[data-pr-watch=watching]');
+    await host.app.ctx.prWatch.tick();
+    assert.equal(notices.length,1,'人工恢复监视也不能重发旧提醒');
+    worker.writeWithReceipt=async text=>{notices.push(text);return {state:'failed',detail:'模拟提供方拒收'};};
+    reviews.push('r2');
+    await host.app.ctx.prWatch.tick();
+    await until(async ()=>(await status()).reason==='send','新提醒拒收已暂停');
+    await reopen(phone);
+    await phone.visible('[data-pr-watch=paused] [data-watch-reason=send]');
+    assert.match(await phone.evaluate(()=>document.querySelector('[data-watch-reason]').textContent),/未送达/);
+    await capture(phone,'[data-watch-reason]','pr-watch-failed-320');
+    await phone.click('[data-watch-stop]');
+    await phone.visible('[data-pr-watch=off]');
+    assert.equal((await status()).state,'off');
+    assert.equal(notices.length,2);
+    assert.deepEqual(host.codex.sessions[0].received,['write:给出方案']);
   } finally { await browser.close(); }
 });

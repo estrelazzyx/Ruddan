@@ -25,6 +25,9 @@ const issues:Record<Exclude<ReceiverCheck,'ready'|'saved'>,[string,string]>={
   route:['地址有响应，但无法核实收件机。请检查转发路径和收件机版本。','The endpoint responded but could not be verified. Check both routes and the receiver version.'],
   unreachable:['无法连接。请检查收件机进程、HTTPS 地址和证书。','Cannot connect. Check the receiver process, HTTPS address and certificate.'],
   timeout:['5 秒内未收到回执。请检查网络和转发设置。','No response in 5 seconds. Check the network and proxy.'],
+  useNewCode:['请给新机使用不同的地址和新接入码。原连接未更改。','Use a different address and a new code for the new receiver. The current connection is unchanged.'],
+  syncing:['原收件机还在同步。请核对任务，等同步完成后再检查。','The current receiver is still syncing. Review any tasks and check again when it finishes.'],
+  sourceUnavailable:['无法核对原收件机。请先恢复原机连接，或在下方确认手动恢复。','Cannot verify the old receiver. Reconnect it or confirm manual recovery below.'],
   busy:['还有任务或消息待处理。请等任务结束、核对收发记录后再试。','Finish active tasks and review pending messages before switching.'],
 };
 
@@ -63,8 +66,13 @@ export function QuickReceiver({bot,busy,run,open,setOpen}:Props) {
   const [checking,setChecking]=useState(false);
   const origin=relayOrigin(address);
   const token=receiverToken(bot,code);
-  const saved=!!bot.relay;
-  const verified=result==='ready';
+  const moving=!!bot.relay && open;
+  const saved=!!bot.relay && !open;
+  const [sourceDisabled,acknowledge]=useState(false);
+  const recover=moving && result==='sourceUnavailable';
+  const verified=result==='ready' || recover;
+  const changeTarget=()=>{setResult(undefined);acknowledge(false);};
+  const moveTitle=en?'Change receiver':'更换收件机';
   useLayoutEffect(()=>{
     if (!open || saved) return;
     heading.current?.focus({preventScroll:true});
@@ -77,7 +85,7 @@ export function QuickReceiver({bot,busy,run,open,setOpen}:Props) {
   },[verified,open,saved]);
   const issue=saved && result==='credentials' ? (en?'The saved platform fields differ. Check both configurations.':'两端的平台资料不同，请核对原收件机配置。') :
     result && result!=='ready' && result!=='saved' ? issues[result][en?1:0] : undefined;
-  const clear=()=>{setCode('');setResult(undefined);reveal(false);mark(false);};
+  const clear=()=>{setCode('');changeTarget();reveal(false);mark(false);};
   const copyCode=async()=>{
     const current=code||receiverCode(bot);
     setCode(current);
@@ -88,11 +96,14 @@ export function QuickReceiver({bot,busy,run,open,setOpen}:Props) {
     const edit={id:bot.id,expectedRevision:bot.revision};
     const relay=origin && token?{url:origin,token}:undefined;
     if (busy || checking || (!saved && !relay) || (confirm && (!verified || !relay || saved))) return;
-    const args:Setup['params']=confirm
-      ? {...edit,action:'connect',relay:relay!,commandId:newClientId()}
-      : {...edit,action:'check',relay};
+    if (confirm && recover && !sourceDisabled) return;
+    const args:Setup['params']=moving
+      ? confirm ? {...edit,action:'move',relay:relay!,commandId:newClientId(),sourceDisabled:recover && sourceDisabled}
+        : {...edit,action:'checkMove',relay:relay!}
+      : confirm ? {...edit,action:'connect',relay:relay!,commandId:newClientId()}
+        : {...edit,action:'check',relay};
     run(async()=>{
-      setChecking(true);setResult(undefined);
+      setChecking(true);changeTarget();
       try {
         const next=await client.call('im.setupReceiver',args);
         if (next.status==='saved') clear();
@@ -102,10 +113,12 @@ export function QuickReceiver({bot,busy,run,open,setOpen}:Props) {
     });
   };
   const button=<Button type="button" size="sm" data-receiver-check="" disabled={busy||checking||(!saved && (!origin||!token))}
-    onClick={()=>submit()}>{checking?(en?'Checking…':'正在核对…'):saved?(en?'Check receiver':'检查收件机连接'):(en?'Check connection':'检查连接')}</Button>;
+    onClick={()=>submit()}>{checking?(en?'Checking…':'正在核对…'):saved?(en?'Check receiver':'检查收件机连接'):moving?(en?'Check new receiver':'检查新收件机'):(en?'Check connection':'检查连接')}</Button>;
   const error=issue && <p role="alert" className="m-form__warning" data-receiver-issue={result}>{issue}</p>;
   if (saved) return <div className="m-bots__buttons">
     {button}
+    {bot.canMoveReceiver && <Button type="button" size="sm" variant="ghost" data-receiver-move="" disabled={busy||checking}
+      onClick={()=>{clear();setOpen(true);}}>{moveTitle}</Button>}
     {verified && <span role="status" data-receiver-ready="">{en?'Receiver and credentials match.':'收件机和平台资料匹配。'}</span>}
     {error}
   </div>;
@@ -118,12 +131,17 @@ export function QuickReceiver({bot,busy,run,open,setOpen}:Props) {
 
   return <section className="m-bots__connect m-bots__quick" data-receiver-quick="">
     <div className="m-bots__head">
-      <strong ref={heading} tabIndex={-1}>{en?'Connect an offline receiver':'接入离线收件机'}</strong>
+      <strong ref={heading} tabIndex={-1}>{moving?moveTitle:en?'Connect an offline receiver':'接入离线收件机'}</strong>
       <Button type="button" size="sm" variant="ghost" data-receiver-close="" disabled={busy}
         onClick={()=>{clear();setOpen(false);restore(false);setAddress('');}}>{en?'Cancel':'取消'}</Button>
     </div>
-    <p>{en?'Use an always-on computer you trust. Direct callbacks stay active until you confirm.':
-      '请使用自己管理的常在线设备。确认切换前，本机继续直接收件。'}</p>
+    {moving ? <>
+      <p>{en?'Current receiver':'原收件机'}</p>
+      <code dir="ltr" data-receiver-source="">{bot.relay?.url}</code>
+      <p>{en?'Set up a different receiver with a new code. Checking it does not change this connection.':
+        '请在另一台收件机上使用新接入码。检查期间仍使用原连接。'}</p>
+    </> : <p>{en?'Use an always-on computer you trust. Direct callbacks stay active until you confirm.':
+      '请使用自己管理的常在线设备。确认切换前，本机继续直接收件。'}</p>}
     <b>{en?'1. Start the receiver':'1. 启动收件机'}</b>
     <p>{en?'Open the launcher in the receiver package or run this command from its folder.':
       '在收件机上打开解压包内的启动文件，或在该目录运行下面的命令。'}</p>
@@ -133,7 +151,7 @@ export function QuickReceiver({bot,busy,run,open,setOpen}:Props) {
       '把接入码粘贴到收件机，再按提示填写相同的平台资料。接入码含长期连接令牌，不含平台密钥，请勿发到聊天中。'}</p>
     {reuse ? <label>{en?'Previously copied code':'之前复制的接入码'}
       <Input type="password" data-receiver-import="" autoComplete="new-password" dir="ltr" spellCheck={false} value={code} disabled={busy}
-        aria-invalid={!!code && !token} onChange={e=>{setCode(e.target.value.trim());setResult(undefined);}}/>
+        aria-invalid={!!code && !token} onChange={e=>{setCode(e.target.value.trim());changeTarget();}}/>
       {!!code && !token && <small role="alert">{en?'This code does not match this bot.':'接入码与当前机器人不匹配。'}</small>}
     </label> : <>
       <div className="m-bots__buttons">
@@ -153,23 +171,36 @@ export function QuickReceiver({bot,busy,run,open,setOpen}:Props) {
     <label>{en?'Receiver address':'收件机地址'}
       <Input data-receiver-address="" dir="ltr" spellCheck={false} autoComplete="off" placeholder="https://inbox.example.com"
         value={address} aria-invalid={!!address && !origin} disabled={busy}
-        onChange={e=>{setAddress(e.target.value.trim());setResult(undefined);}}/>
+        onChange={e=>{setAddress(e.target.value.trim());changeTarget();}}/>
     </label>
     {!!address && !origin && <small role="alert">{en?'Enter only the HTTPS origin. Omit the callback path.':'仅填写 HTTPS 源地址，去掉回调路径、账号和查询参数。'}</small>}
     <ProxyInfo bot={bot} origin={origin} en={en} key={origin}/>
     {origin?.startsWith('http://127.0.0.1') && <small className="m-form__warning" data-receiver-local="">
       {en?'Local testing only. This address cannot receive public callbacks.':'此地址仅供本机测试，聊天平台无法从公网访问。'}</small>}
-    {error}
+    {!recover && error}
     {verified && <div ref={ready} tabIndex={-1} className="m-bots__options" data-receiver-ready="" role="status">
-      <b>{en?'Both routes and platform credentials match.':'取件、回调路径和平台资料核对通过。'}</b>
+      <b>{moving?(en?'New receiver verified':'新收件机已核对'):en?'Both routes and platform credentials match.':'取件、回调路径和平台资料核对通过。'}</b>
+      {moving && <><code dir="ltr" data-receiver-previous="">{bot.relay?.url}</code>
+        <span>{en?'Move to':'切换到'}</span></>}
       <code dir="ltr">{origin}{bot.callbackPath}</code>
-      <p>{en?'Switching stops direct callbacks. Offline tasks require review. Approvals are never queued.':
-        '确认后本机将停止直接收件。离线派活需逐条确认，审批不会排队。'}</p>
+      {moving ? <p>{en?'Pause callbacks to the old address and finish reviewing its tasks first. Old messages and alternative bot settings will not be transferred.':
+        '请先在平台暂停旧回调，核对原机任务。旧队列和备选设置不会迁移。'}</p> :
+        <p>{en?'Switching stops direct callbacks. Offline tasks require review. Approvals are never queued.':
+          '确认后本机将停止直接收件。离线派活需逐条确认，审批不会排队。'}</p>}
+      {recover && <>
+        {error}
+        <label className="m-bots__check">
+          <input type="checkbox" data-receiver-source-disabled="" checked={sourceDisabled} disabled={busy}
+            onChange={e=>acknowledge(e.target.checked)}/>
+          {en?'I disabled the old callback on the platform. Unsynced messages on the old receiver will not move.':
+            '我已在平台停用旧回调，知道原机未同步的消息不会转移。'}
+        </label>
+      </>}
     </div>}
     <div className="m-bots__buttons">
       {button}
-      {verified && <Button data-receiver-connect="" type="button" variant="primary" size="sm" disabled={busy}
-        onClick={()=>submit(true)}>{en?'Confirm switch':'确认切换'}</Button>}
+      {verified && <Button data-receiver-connect="" type="button" variant="primary" size="sm" disabled={busy||checking||(recover&&!sourceDisabled)}
+        onClick={()=>submit(true)}>{moving?(en?'Confirm change':'确认换机'):en?'Confirm switch':'确认切换'}</Button>}
     </div>
   </section>;
 }

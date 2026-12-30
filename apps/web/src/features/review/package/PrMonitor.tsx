@@ -55,8 +55,19 @@ export function PrMonitor({ threadId, pr, reload, disabled, delegated }: {
     limit: en ? 'Hourly limit reached' : '唤醒次数达到上限',
     parent: en ? 'Confirm the parent chat to resume' : '请重新确认接收通知的主对话',
     mode: en ? 'Supervised mode required' : '请切回监督模式',
-    send: en ? 'Delivery failed' : '消息未送达',
+    send: en ? 'Delivery failed. Check the chat before resetting.' : '提醒未送达，请检查对话后再重置。',
+    unconfirmed: en ? 'Delivery unknown. Check the chat before resetting. No retry was sent.'
+      : '提醒是否送达尚未确认，未自动重发。请先核对对话。',
   })[status.reason];
+  const deferred = status?.deferred && ({
+    approval: en ? 'Waiting for your response' : '等待你处理待办',
+    plan: en ? 'Waiting for your plan decision' : '等待你确认或修改计划',
+    busy: en ? 'Waiting for the chat or its tasks to finish' : '等待对话或子任务结束',
+    failed: en ? 'Check the failed turn first' : '请先核对失败的回合',
+    capacity: en ? 'Waiting for a free slot on this account' : '等待账号腾出运行名额',
+    rateLimited: en ? 'Waiting for the account rate limit to clear' : '等待账号限流解除',
+    unavailable: en ? 'Check the chat and its account' : '请核对对话和账号',
+  })[status.deferred];
   const stale = status && status.snapshotId !== snapshotId;
   const active = status?.state === 'watching';
   const valid = [wakes, failures].every(v => Number.isInteger(v) && v >= 1 && v <= 60);
@@ -77,9 +88,13 @@ export function PrMonitor({ threadId, pr, reload, disabled, delegated }: {
     {status && <div className="m-review__bar">
       {status.state !== 'off' && <>
         <Badge tone={active ? 'success' : 'danger'}>{active ? (en ? 'Watching PR' : '监视中') : (en ? 'Paused' : '已暂停')}</Badge>
-        <small>{reason} {en ? 'Wakes this hour' : '近一小时唤醒'} {status.wakes}/{status.maxWakes} · {en ? 'Read failures' : '连续读取失败'} {status.failures}/{status.maxFailures}</small>
+        {reason && <small data-watch-reason={status.reason}>{reason}</small>}
+        <small>{en ? 'Wakes this hour' : '近一小时唤醒'} {status.wakes}/{status.maxWakes} · {en ? 'Read failures' : '连续读取失败'} {status.failures}/{status.maxFailures}</small>
         {status.lastPoll && <small>{en ? 'Last poll' : '上次轮询'} {new Date(status.lastPoll).toLocaleTimeString()}</small>}
-        {status.pending && <small>{en ? 'Pending changes' : '有变化待处理'}</small>}
+        {status.awaitingDelivery && <small data-watch-receipt="">{en ? 'Waiting for agent confirmation' : '等待智能体确认接收'}</small>}
+        {status.pending && <small data-watch-deferred={status.deferred}>
+          {deferred || (en ? 'Pending changes' : '有变化待处理')}
+        </small>}
         <Button size="sm" data-watch-stop="" disabled={busy} onClick={() => void change('stop')}>{en ? 'Stop watching' : '停止监视'}</Button>
       </>}
       {stale && <Button size="sm" disabled={disabled} onClick={reload}>{en ? 'Load updated PR' : '查看最新 PR'}</Button>}

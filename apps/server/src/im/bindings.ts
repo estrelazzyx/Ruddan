@@ -79,7 +79,7 @@ function validateRule(core: Orchestrator, obj: unknown): ImRule {
   return rule;
 }
 
-function credentials(platform: ImPlatform, value: unknown): PlatformConfig {
+export function credentials(platform: ImPlatform, value: unknown): PlatformConfig {
   const data = recordOf(value);
   const { required, optional } = platformConfigFields(platform);
   const allowed = new Set<string>([...required,...optional]);
@@ -335,7 +335,7 @@ export class Bindings {
     return { ...safe, callbackPath:'/api/im/'+rule.id, credentialsReady:!!config,
       ...(config && platformConfigFields(rule.platform).optional.some(key=>!!config[key]) ? {receiverOptional:true} : {}),
       ...(['dingtalk','wecom'].includes(rule.platform) ? {cardReady} : {}),
-      ...(relay ? {relay} : {}),
+      ...(relay ? {relay,canMoveReceiver:true} : {}),
       lastReceivedAt:stats.received as number|null,lastDeliveredAt:stats.sent as number|null,activeJobs:Number(stats.jobs) };
   }
 

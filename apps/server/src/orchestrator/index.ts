@@ -21,6 +21,7 @@ import type {
   InboxSummary,
   ProviderCapabilities,
   ProviderTarget,
+  PrWatchStatus,
   ThreadState,
   ThreadSummary,
 } from '@marina/contracts';
@@ -40,7 +41,7 @@ import { effortMismatch, validateCommand } from '../validate.ts';
 import { awaitingProvider as scheduled } from '@marina/contracts';
 import { applyCommand, prepareCreate, PrepareReject, startTurn, type PreparedCreate } from './commands.ts';
 import { leaveLettersInMailbox } from '../delivery.ts';
-import { endPlan } from './work-mode.ts';
+import { endPlan, readWork } from './work-mode.ts';
 import { Sink, isTerminal, type Core, type KernelModules } from './core.ts';
 import { applyProviderEvent } from './provider-events.ts';
 import { recoverThreads } from './recovery.ts';
@@ -532,6 +533,19 @@ export class Orchestrator implements Core {
   }
 
   hasBackground(threadId: string) { return !!this.background.get(threadId)?.size; }
+
+  /** PR 自动唤醒按实际发送时的状态决定。不能代答、执行未确认计划，或进入账号等待队列。 */
+  prWakeWait(thread: ThreadSummary): PrWatchStatus['deferred'] {
+    const id = thread.id;
+    if (thread.isArchived || !this.runner) return 'unavailable';
+    if (this.store.listOpenInboxItems(id).length) return 'approval';
+    if (thread.status === 'failed') return 'failed';
+    if (['running', 'waiting'].includes(thread.status) || this.changes.busy(id) || this.restores.busy(id) ||
+        this.restartPending(id) || this.hasBackground(id) || this.delegation?.uncertain(id) ||
+        this.modules.threads.queue.pending(id).length) return 'busy';
+    if (readWork(this.store.db, id)?.plan) return 'plan';
+    return this.runner.providerWait(thread.provider.instanceId);
+  }
 
   hasWorkspaceJob(threadId: string): boolean {
     return this.hasBackground(threadId) || !!this.delegation?.uncertain(threadId) || !!this.deps.hasWorkspaceJob?.(threadId);

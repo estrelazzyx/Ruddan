@@ -7,7 +7,7 @@ import { pendingCheckpoint } from '../orchestrator/turn-checkpoint.ts';
 import { agentSpec } from '../managed.ts';
 import type { Orchestrator } from '../orchestrator/index.ts';
 import { ReceiverClient } from './relay/client.ts';
-import { setupReceiver } from './relay/setup.ts';
+import { saveWithReceiverCheck, setupReceiver } from './relay/setup.ts';
 import { OfflineReview } from './relay/review.ts';
 import { MAX_WAITING, commandOf, eventKeys, validRun, type Delivery } from './relay/protocol.ts';
 import { Bindings, revision, type Rule } from './bindings.ts';
@@ -19,6 +19,7 @@ type Job = Route & { cursor: number; input: string };
 type Result = 'started'|'replied'|'stale'|'failed'|'uncertain'|'busy';
 const messages = {
   started:['任务已交给智能体，可在 Ruddan 查看进度。','Task assigned. Follow progress in Ruddan.'],
+  discarded:['主机已丢弃离线任务，智能体未启动。','The host discarded the offline task. No agent was started.'],
   replied:['已提交这次决定。','Decision submitted.'],
   help:['用 ruddan run 加任务说明派活，用 ruddan status 查看自己的任务。审批请用对应的按钮或审批命令。','Send ruddan run followed by your task. Check your tasks with ruddan status. Use the approval on the corresponding request.'],
   stale:['请求已处理、过期或不可用，请在 Ruddan 查看。','This request is closed or unavailable. Check Ruddan.'],
@@ -104,6 +105,10 @@ export class ChatBots {
   }
 
   save(input: unknown) {
+    return saveWithReceiverCheck(this.repo,this.request,input,this.checking.signal,()=>this.commit(input));
+  }
+
+  private commit(input:unknown) {
     const {binding, changed} = this.repo.save(input);
     if (changed) { this.pruneJobs(binding.id); this.repo.changed(); }
     return binding;
@@ -124,11 +129,15 @@ export class ChatBots {
   }
 
   resolveOffline(raw:unknown) {
-    if (this.offline.resolve(raw)) this.wake();
+    const start=this.offline.resolve(raw,(rule,id,chat)=>{
+      this.outbox.enqueue(rule,{chat,thread:null},'ack:'+id,'reply',say(rule,'discarded'));
+    });
+    if (start) this.wake();
   }
 
   setupReceiver(raw:unknown) {
-    return setupReceiver(this.repo,this.request,raw,this.checking.signal,params=>this.save(params));
+    return setupReceiver(this.repo,this.request,raw,this.checking.signal,
+      params=>this.commit(params),rule=>this.receiver.drained(rule));
   }
 
   receive(id: string, request: CallbackRequest): PlatformReply {

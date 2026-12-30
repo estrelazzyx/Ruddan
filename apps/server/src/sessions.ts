@@ -87,6 +87,11 @@ export class SessionRunner {
     return this.live.has(threadId) || this.blocked.has(threadId);
   }
 
+  providerWait(instanceId: string | null) {
+    if (this.closing || (instanceId && !this.scheduler)) return 'unavailable' as const;
+    return instanceId ? this.scheduler?.waitReason(instanceId) : undefined;
+  }
+
   canFork(driverId: string): boolean {
     const adapter = this.deps.adapters.get(driverId);
     return !this.closing && adapter?.capabilities.supportsRollback === true && !!adapter.forkForRollback;

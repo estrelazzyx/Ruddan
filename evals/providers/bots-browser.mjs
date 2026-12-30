@@ -525,15 +525,23 @@ it('FR-ORG-15 · 主机关闭时收件，重开只显示摘要，本机核对、
     await phone.visible(prompt);
     assert.equal(await phone.evaluate(s=>document.querySelector(s).textContent,prompt),'discard-only');
     await phone.visible('[data-offline-account]');
-    await phone.evaluate(()=>{window.confirm=()=>{window.discardCancelled=true; return false;};});
+    const discarded=()=>replies.filter(row=>row.text?.includes('已丢弃'));
+    await phone.evaluate(()=>{window.confirm=msg=>{window.discardCancelled=msg; return false;};});
     await phone.click('[data-offline-discard]');
     await phone.wait(()=>window.discardCancelled && !!document.querySelector('[data-bot-inspect]'),'取消丢弃仍保留核对页');
+    assert.match(await phone.evaluate(()=>window.discardCancelled),/原会话.*不含任务内容/);
+    assert.equal(discarded().length,0);
     assert.equal(list().offline.length,1);
     await phone.evaluate(()=>{window.confirm=()=>{window.discardAccepted=true; return true;};});
     await phone.click('[data-offline-discard]');
     await phone.wait(()=>window.discardAccepted && !document.querySelector('[data-bot-offline]'),'本机确认后移除已丢弃项');
     assert.equal(list().offline.length,0);
     await desktop.wait(()=>!document.querySelector('[data-bot-offline]'),'双窗同步已丢弃');
+    await until(()=>discarded().length===1,'只在原话题发送一条未启动回执');
+    assert.equal(String(discarded()[0].chat_id),'-12');
+    assert.equal(discarded()[0].message_thread_id,33);
+    assert.match(discarded()[0].text,/未启动/);
+    assert.doesNotMatch(JSON.stringify(replies),/discard-only|review-only|专用账号|Q-|R-[A-F0-9]{10}/);
     assert.equal(f.claude.sessions.length,1);
     assert.equal(list().offline.length,0);
     await desktop.click('[data-bot-edit]');
@@ -552,8 +560,10 @@ it('收件机快速接入 · 首次接入、跨窗口继续、换地址、检查
   const credentials={secret:'fake-'+randomUUID(),botToken:'993:'+randomUUID(),botUsername:'qa_test_bot'};
   let url='';
   let sent=0,checks=0;
+  const extra=new Set();
   const f=await jobHost(t,{staticDir,imFetch:async(input,init)=>{
-    if (new URL(String(input)).origin!==url) {sent++;throw new Error('测试只允许临时收件机');}
+    const origin=new URL(String(input)).origin;
+    if (origin!==url && !extra.has(origin)) {sent++;throw new Error('测试只允许临时收件机');}
     const auth=new Headers(init.headers).get('authorization');
     if (auth.startsWith('Ruddan-Check ')) {
       checks++;
@@ -664,5 +674,96 @@ it('收件机快速接入 · 首次接入、跨窗口继续、换地址、检查
     assert.equal(sent,0);
     assert.equal(f.claude.sessions.length,0);
     await checkDisplay(desktop);
+
+    // 换机继续使用原项目和账号。升级前的“检查”只核对已保存的地址，不能作为换机确认。
+    const move='[data-receiver-move]';
+    await desktop.click(move);
+    await desktop.visible('[data-receiver-source]');
+    assert.equal(await desktop.evaluate(s=>!!document.querySelector(s),confirm),false);
+    await desktop.click('[data-receiver-close]');
+    await phone.visible(move);
+    await phone.click(move);
+    await phone.click('[data-receiver-copy]');
+    await phone.visible('[data-receiver-copied]');
+    const moved=await phone.evaluate(()=>window.__quick);
+    assert.ok(moved!==code && moved.startsWith('rd1.telegram.'+binding.id+'.1.'));
+    const makeCandidate=async(text,folder)=>{
+      const steps=[text,credentials.secret,credentials.botToken,credentials.botUsername];
+      const next=await askBinding({ask:async()=>{assert.ok(steps.length);return steps.shift();},show:()=>{}},[]);
+      const dest=join(f.dir,folder);
+      const instance=await listenReceiver({database:join(f.dir,folder+'.db'),bindings:[next],
+        beforeRegister:pendingBinding(dest,47910,next,()=>{}),fetch:async()=>{sent++;throw new Error('不得向外发送');}});
+      extra.add(instance.url);
+      let closed=false;
+      const close=async()=>{if(!closed){closed=true;await instance.close();}};
+      t.after(close);
+      return {url:instance.url,stored:()=>managedConfig(dest).bindings.length,close};
+    };
+    const newer=await makeCandidate(moved,'replacement');
+    await set(phone,address,url);
+    await phone.click(check);
+    await phone.visible('[data-receiver-issue=useNewCode]');
+    assert.equal(get().relay.url,url);
+    await set(phone,address,newer.url);
+    await phone.click(check);
+    await phone.visible(ready);
+    await phone.visible(confirm+':enabled');
+    assert.deepEqual(await phone.evaluate(()=>[document.querySelector('[data-receiver-previous]').textContent,
+      document.querySelector('[data-receiver-ready] code:last-of-type').textContent]),[url,newer.url+binding.callbackPath]);
+    assert.equal(get().relay.url,url);
+    assert.equal(newer.stored(),0);
+    await focus(phone,ready);
+    await startImage(t,phone,'receiver-move-320');
+    await phone.click(confirm);
+    await until(()=>get().relay.url===newer.url && get().relay.state==='online','新机接管');
+    await phone.visible(move);
+    assert.equal(newer.stored(),1);
+    assert.equal(current().length,1);
+    await checkDisplay(phone);
+
+    // 原机彻底离线时必须显式核实，修改地址或再次检查均使原确认失效。
+    await newer.close();
+    await until(()=>get().relay.state==='offline','原机停止');
+    await desktop.visible('[data-receiver-state=offline]');
+    // 另一个窗口保存新版本后，旧窗口不能残留上一版的按钮或接入资料。
+    const unique=async(p,origin)=>{
+      await until(()=>p.evaluate(url=>document.querySelector('[data-bot-url]')?.textContent===url,origin+binding.callbackPath),'核对接入地址');
+      assert.deepEqual(await p.evaluate(()=>['[data-receiver-move]','[data-receiver-check]','[data-bot-url]']
+        .map(s=>document.querySelectorAll(s).length)),[1,1,1]);
+    };
+    await unique(desktop,newer.url);
+    await desktop.click(move);
+    await desktop.click('[data-receiver-copy]');
+    await desktop.visible('[data-receiver-copied]');
+    const finalCode=await desktop.evaluate(()=>window.__quick);
+    const next=await makeCandidate(finalCode,'recovery');
+    await set(desktop,address,next.url);
+    await desktop.click(check);
+    const disabled='[data-receiver-source-disabled]';
+    await desktop.visible(disabled);
+    await desktop.visible(confirm+':disabled');
+    await desktop.click(disabled);
+    await desktop.visible(confirm+':enabled');
+    await desktop.click(check);
+    await desktop.visible(disabled+':not(:checked)');
+    await desktop.visible(confirm+':disabled');
+    await focus(desktop,ready);
+    await startImage(t,desktop,'receiver-recovery-1280');
+    assert.equal(get().relay.url,newer.url);
+    assert.equal(next.stored(),0);
+    await desktop.click(disabled);
+    await desktop.click(confirm);
+    await until(()=>get().relay.url===next.url && get().relay.state==='online','显式恢复到新机');
+    assert.equal(next.stored(),1);
+    assert.equal(sent,0);
+    assert.equal(f.claude.sessions.length,0);
+    for (const p of [phone,desktop]) {
+      await p.visible(move);
+      await unique(p,next.url);
+      assert.equal(await p.evaluate(values=>{
+        const records=JSON.stringify([localStorage,sessionStorage,location.href,document.body.innerText]);
+        return values.some(x=>records.includes(x));
+      },[moved,finalCode,moved.split('.').at(-1),finalCode.split('.').at(-1)]),false);
+    }
   } finally {await browser.close();}
 });

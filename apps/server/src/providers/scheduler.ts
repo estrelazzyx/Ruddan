@@ -24,6 +24,16 @@ export class ProviderScheduler {
     this.resume = resume;
   }
 
+  /** 只读名额，不占位。自动提醒不能越过排队中的人工消息。 */
+  waitReason(instanceId: string): 'unavailable' | 'rateLimited' | 'capacity' | undefined {
+    const instance = this.profiles.find(instanceId);
+    if (!instance) return 'unavailable';
+    const { active, waiting, rateLimited } = this.gate.status(instanceId);
+    if (rateLimited) return 'rateLimited';
+    if (waiting || active >= instance.maxConcurrentTurns) return 'capacity';
+    return undefined;
+  }
+
   admit(threadId: string, instanceId: string, effectId: number, waiting: (reason: string) => void): boolean {
     const ticket = this.tickets.get(threadId);
     if (ticket && ticket.effectId !== effectId) return false;

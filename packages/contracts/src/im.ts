@@ -27,6 +27,8 @@ export interface ImBinding extends ImRule {
   credentialsReady: boolean;
   /** 本机接入向导仅提示是否需要补填整组可选项，不下发凭据。 */
   receiverOptional?: boolean;
+  /** 已保存的来源可以先核对另一台收件机，再由本机用户确认更换。 */
+  canMoveReceiver?: boolean;
   /** 表示此绑定已具备卡片字段，平台授权与模板部署仍需在租户中确认。 */
   cardReady?: boolean;
   relay?: { url: string; state: 'connecting' | 'online' | 'offline' | 'paused'; lastConnectedAt: number | null };
@@ -88,7 +90,7 @@ export interface ImListing {
 export interface ImRevision { id: string; expectedRevision: string }
 type ReceiverAddress = { url: string; token: string };
 export type ReceiverCheck = 'ready' | 'saved' | 'busy' | 'identity' | 'credentials' | 'clock' | 'route' |
-  'callback' | 'callbackGet' | 'unreachable' | 'timeout';
+  'callback' | 'callbackGet' | 'unreachable' | 'timeout' | 'sourceUnavailable' | 'syncing' | 'useNewCode';
 export interface ImMethods {
   'im.list': { params: Record<string, never>; result: ImListing };
   'im.save': {
@@ -101,7 +103,9 @@ export interface ImMethods {
   /** 本机所有者的两步接入。检查不接管回调，确认时再核对一次。 */
   'im.setupReceiver': { params: ImRevision & (
     { action: 'check'; relay?: ReceiverAddress } |
-    { action: 'connect'; relay: ReceiverAddress; commandId: string }
+    { action: 'checkMove'; relay: ReceiverAddress } |
+    { action: 'connect'; relay: ReceiverAddress; commandId: string } |
+    { action: 'move'; relay: ReceiverAddress; commandId: string; sourceDisabled?: boolean }
   ); result: { status: ReceiverCheck } };
   'im.retry': { params: ImRevision & { deliveryId: string }; result: Record<string, never> };
   'im.inspectOffline': { params: ImRevision & { inputId: string };

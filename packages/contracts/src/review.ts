@@ -97,7 +97,11 @@ export interface PrComment {
 
 export interface PrWatchStatus {
   state: 'off' | 'watching' | 'paused';
-  reason: 'limit' | 'read' | 'send' | 'mode' | 'parent' | null;
+  reason: 'limit' | 'read' | 'send' | 'unconfirmed' | 'mode' | 'parent' | null;
+  /** 正在等智能体确认接收。此时不计入已唤醒次数，不重复发。 */
+  awaitingDelivery?: boolean;
+  /** 仅在有变化待核对时显示。监视器等待下次检查，不占用对话的消息队列。 */
+  deferred?: 'approval' | 'plan' | 'busy' | 'failed' | 'capacity' | 'rateLimited' | 'unavailable';
   /** 子任务的 PR 留在原处，确认后只唤醒主对话。只对本机开放。 */
   wakeParent?: { threadId: string; title: string; available: boolean };
   maxWakes: number;

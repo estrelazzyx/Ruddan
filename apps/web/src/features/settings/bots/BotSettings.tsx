@@ -211,7 +211,7 @@ export default function BotSettings() {
           </div>
           {open && <>
             {online && !list.error && b.enabled && b.credentialsReady && client.supports('im.setupReceiver') &&
-              <QuickReceiver key={b.revision} bot={b} open={wizard===b.revision}
+              <QuickReceiver key={'receiver:'+b.revision} bot={b} open={wizard===b.revision}
                 setOpen={value=>showWizard(value?b.revision:'')} busy={busy} run={action=>void run(async()=>{
                 if (await action()==='saved') {
                   showWizard('');

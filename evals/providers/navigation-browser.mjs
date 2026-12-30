@@ -114,6 +114,30 @@ it('次级页面有明确的入口和返回路径，定位、查看和取消不�
         await page.evaluate(() => history.back());
         await page.wait(() => !document.querySelector('dialog[open]') &&
           document.querySelector('.m-threads__search input')?.value === 'NavSample42', '系统后退保留对话搜索');
+        // 浏览器可以发出无法取消的 cancel，随后自行关闭。把后退保留到这对事件
+        // 都送达后再执行，稳定覆盖历史位置尚未切换的情况。
+        await page.click('.m-threads__projects');
+        await page.visible('.m-project-drawer[open]');
+        const requests = await page.evaluate(async () => {
+          const panel = document.querySelector('.m-project-drawer[open]');
+          const back = history.back;
+          let count = 0;
+          history.back = () => { count++; };
+          try {
+            const closed = new Promise(resolve => panel.addEventListener('close', resolve, { once: true }));
+            panel.dispatchEvent(new Event('cancel', { cancelable: false }));
+            panel.close();
+            await closed;
+          } finally {
+            delete history.back;
+          }
+          if (count === 1) back.call(history);
+          return count;
+        });
+        assert.equal(requests, 1, '同一次原生取消与关闭只请求一次后退');
+        await page.wait(() => location.hash === '#/threads' &&
+          document.activeElement.matches('.m-threads__projects') &&
+          document.querySelector('.m-threads__search input')?.value === 'NavSample42', '关闭后仍在保留筛选的原列表');
         await page.click('.m-threads__search input');
         await page.press('Escape');
         await page.wait(() => document.querySelectorAll('.m-threads__row').length === 2, '清空对话搜索');
@@ -134,7 +158,8 @@ it('次级页面有明确的入口和返回路径，定位、查看和取消不�
             !document.querySelector('.m-new-thread[open]'), '取消新建，仍在刚打开的项目目录');
           await page.press('Escape');
         }
-        await page.wait(() => !document.querySelector('dialog[open]'), '未提交，返回对话目录');
+        await page.wait(() => location.hash === '#/threads' && !document.querySelector('dialog[open]') &&
+          !!document.querySelector('.m-tools-trigger')?.getClientRects().length, '未提交，返回对话目录');
       }
       if (!mobile) {
         await page.click('.m-app__groups a[href*="folder=1"]');

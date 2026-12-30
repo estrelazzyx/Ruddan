@@ -54,10 +54,13 @@ export function ReceiverSettings({ value, saved, change, bindingId }: Props) {
         <label className="m-bots__check">
           <input type="checkbox" checked={editing} data-bot-remote-replace=""
             onChange={e => change({ ...newRoute(saved), mode: e.target.checked ? 'setup' : 'keep' })} />
-          {en ? 'Change address or replace token' : '更换收件机地址或令牌'}
+          {en ? 'Manually change address or token' : '手动更换地址或令牌'}
         </label>
       </>}
       {editing && <>
+        {saved && <p className="m-form__warning">{en
+          ? 'To move to another receiver, use Connection & activity. For manual recovery, disable the old callback and check outstanding tasks first. The old queue is not transferred.'
+          : '更换设备请优先从「接入与记录」进入。手动恢复前请停用旧回调，核对未完成的任务。旧队列不会迁移。'}</p>}
         {bindingId ? <BindingId id={bindingId} /> : <p className="m-form__hint">{en
           ? 'After saving, copy the binding ID into your receiver configuration.'
           : '保存后，在接入说明中复制绑定编号，填入收件机配置。'}</p>}

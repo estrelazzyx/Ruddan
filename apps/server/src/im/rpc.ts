@@ -17,7 +17,7 @@ export const botHandlers: Handlers = {
     const bots = local(ctx,conn);
     return bots.repo.list('http://127.0.0.1:'+ctx.getStatus().port);
   },
-  'im.save':(ctx,conn,raw)=>({binding:local(ctx,conn).save(raw)}),
+  'im.save':async(ctx,conn,raw)=>({binding:await local(ctx,conn).save(raw)}),
   'im.remove':(ctx,conn,raw)=>{ local(ctx,conn).remove(raw); return {}; },
   'im.inspectOffline':(ctx,conn,raw)=>local(ctx,conn).offline.inspect(raw),
   'im.resolveOffline':(ctx,conn,raw)=>{ local(ctx,conn).resolveOffline(raw); return {}; },

@@ -108,6 +108,10 @@
 .m-publish select, .m-pr__draft select { color: inherit; background: var(--m-bg-elevated); border: 1px solid var(--m-border); border-radius: var(--m-radius-lg); padding: 9px; }
 .m-pr { display: grid; gap: 10px; padding: 14px; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--m-border); border-radius: var(--m-radius-lg); background: var(--m-bg-elevated); }
 .m-pr a { color: var(--m-accent); }
+/* 让换行的主对话标题有连续触区，行间也能点回主对话。 */
+.m-pr [data-watch-parent] a {
+  display: flex; align-items: center; width: fit-content; max-width: 100%; min-height: 44px; overflow-wrap: anywhere;
+}
 .m-pr summary { cursor: pointer; }
 .m-pr details > div { border-top: 1px solid var(--m-border); padding-top: 10px; margin-top: 10px; }
 .m-pr pre, .m-pr-preview { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }

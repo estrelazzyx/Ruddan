@@ -1,7 +1,7 @@
 import { RpcError, type ImMethods } from '@marina/contracts';
 import type { Command } from '@marina/im-gateway';
 import { invalid, recordOf, textOf } from '../../params.ts';
-import { revision, type Bindings } from '../bindings.ts';
+import { revision, type Bindings, type Rule } from '../bindings.ts';
 import { deliveryRoute } from '../topic.ts';
 import { DAY, validRun } from './protocol.ts';
 
@@ -45,7 +45,7 @@ export class OfflineReview {
     return {prompt:action.prompt,actor,...route};
   }
 
-  resolve(raw:unknown) {
+  resolve(raw:unknown,onDiscard:(rule:Rule,inputId:string,chat:string)=>void) {
     const {key,row,rule}=this.current(raw);
     const decision=textOf(recordOf(raw),'decision');
     if (decision!=='start' && decision!=='discard') invalid('请选择启动或丢弃。');
@@ -63,9 +63,14 @@ export class OfflineReview {
           AND state IN ('queued','working') AND thread IS NULL) AS n`).get(rule.id,rule.id,rule.revision)?.n);
       if (active>=12) throw new RpcError('conflict','该机器人已达并发上限，请稍后核对。');
     }
-    const changed=this.repo.db.prepare("UPDATE im_inputs SET state=?,content=? WHERE id=? AND binding=? AND revision=? " +
-      "AND state='held' AND at>?").run(start?'queued':'cancelled',start?row.content!:null,key,rule.id,rule.revision,this.repo.core.now()-DAY);
-    if (!changed.changes) throw new RpcError('conflict','任务已变化，请刷新后核对。');
+    // 只有人工明确丢弃才给发起会话回执。与清除正文一起提交，避免另一窗口或重启留下两份结论。
+    this.repo.core.store.db.transaction(()=>{
+      const changed=this.repo.db.prepare("UPDATE im_inputs SET state=?,content=? WHERE id=? AND binding=? AND revision=? " +
+        "AND state='held' AND at>?").run(start?'queued':'cancelled',start?row.content!:null,key,rule.id,rule.revision,this.repo.core.now()-DAY);
+      if (!changed.changes) throw new RpcError('conflict','任务已变化，请刷新后核对。');
+      if (!start && rule.senderIds.includes(String(row.actor)) && deliveryRoute(String(row.chat),rule.chatIds) &&
+          this.repo.bundle(rule)?.relay) onDiscard(rule,key,String(row.chat));
+    });
     this.repo.changed();
     this.scheduleExpiry();
     return start;
