@@ -1,5 +1,5 @@
 import type { EventPayload } from '@marina/contracts';
-import { holding, latest, ledgerFor, type RecordTask, type TaskJournal } from './journal.ts';
+import { awaitingInstall, holding, latest, ledgerFor, type RecordTask, type TaskJournal } from './journal.ts';
 
 type Fact = { seq: number; payload: string };
 
@@ -21,7 +21,7 @@ function excerpt(journal: TaskJournal, child: string, begin: number, end: number
 export function observeTask(journal: TaskJournal, row: RecordTask) {
   const { core, db } = journal;
   const { child, task } = row;
-  if (!child || !holding(task) || task.state === 'unknown') return;
+  if (!child || !holding(task) || task.state === 'unknown' || awaitingInstall(task)) return;
   const events = db.prepare("SELECT seq,payload FROM events WHERE stream_id=? AND seq>? AND json_extract(payload,'$.type') " +
     "IN ('thread.state','session.started','session.exited','permission.request','question','error','turn.end','message.delivery') ORDER BY seq")
     .all(child, row.cursor) as unknown as Fact[];
@@ -119,6 +119,7 @@ export function recoverTask(journal: TaskJournal, taskId: string) {
   const row = journal.byId(taskId);
   observeTask(journal, row);
   if (!holding(row.task) || row.task.state === 'unknown') return;
+  if (row.child && awaitingInstall(row.task) && !journal.core.store.getReceipt('rd-task-send-' + latest(row).id)) return;
   if (row.child && row.task.state === 'waiting' && waitingForSave(journal, row.child)) return;
   const id = latest(row).id;
   const ledger = ledgerFor(row, journal.core.now());

@@ -25,7 +25,7 @@ export async function worktreeList(ctx: AppContext, conn: Connection, params: Rp
   const core = ctx.orchestrator;
   const ws = core.modules.workspace;
   const one = id === undefined ? null : ws.getWorktree(id);
-  const records = id === undefined ? ws.listWorktrees() : one ? [one] : [];
+  const records = id === undefined ? ws.listWorktrees() : one?.threadId === id ? [one] : [];
   const worktrees: WorktreeInfo[] = [];
   if (!records.length) return { worktrees };
   const local = !conn.transport && conn.sessionId === undefined;
@@ -73,7 +73,7 @@ export async function cleanupWorktree(ctx: AppContext, conn: Connection, params:
   }
   const core = ctx.orchestrator;
   const record = core.modules.workspace.getWorktree(id);
-  if (!record) throw new RpcError('not_found', '没有可清理的工作树');
+  if (!record || record.threadId !== id) throw new RpcError('not_found', '没有可清理的工作树');
   await cleanupThread(core, record, version);
   core.commit(id, [{ type: 'thread.worktreeRemoved' }]);
   return {};

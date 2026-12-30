@@ -71,7 +71,9 @@ export function pickMode(supported: readonly PermissionMode[], wanted: Permissio
 
 export function ThreadStatusBadge(props: { status: ThreadStatus; reason?: string | null; className?: string }): JSX.Element {
   const t = useT();
-  const check = checkState(props.reason, useLocale() === 'en');
+  const en = useLocale() === 'en';
+  const check = props.reason === 'checkpoint-failed'
+    ? { label: en ? 'Save pending' : '待补存', tone: 'warning' as const } : checkState(props.reason, en);
   const background = props.status === 'idle' && props.reason === 'background:running';
   const incomplete = props.status === 'idle' && props.reason === 'background:incomplete';
   const label = background ? 'statusBackground'

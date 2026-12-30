@@ -26,11 +26,15 @@ export interface DelegationTask {
   /** 创建时确定，重试沿用。旧主机没有此字段。 */
   effort?: string | null;
   instanceId: string | null;
-  worktree: 'root' | 'new';
+  worktree: 'root' | 'new' | 'parent';
   state: DelegationState;
   reason: string | null;
   /** 已结束的回合只待补存，不能用重新启动代替。 */
   waitingForCheckpoint?: boolean;
+  /** 尚未派发。核准安装后从主对话继续，沿用原任务和尝试。 */
+  waitingForInstall?: boolean;
+  /** 仅向可操作的主对话返回。真正继续时仍需重查，不含本机安装命令。 */
+  installReady?: true;
   consecutiveStartFailures: number;
   attempts: DelegationAttempt[];
   createdAt: number;
@@ -49,7 +53,8 @@ export interface DelegateTaskInput {
   /** 只有明确选择配对项目对话时指定，接收方复核本机及项目。 */
   linked?: { environmentId: string; projectId: string };
   providerInstanceId?: string;
-  worktree?: 'root' | 'new';
+  /** 本机默认与父对话同目录。root 始终是项目根，new 新建工作树。跨主机只允许 root 或 new。 */
+  worktree?: 'root' | 'new' | 'parent';
   commandId: string;
 }
 

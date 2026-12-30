@@ -17,6 +17,8 @@ export interface RecordTask {
   task: Task;
   taskNumber?: number;
   input: DelegateTaskInput;
+  /** 绑定最初的工作树登记，失败重试不能换到同名新目录。 */
+  sharedTreeId?: string;
   /** 只由服务端在竞速事务中绑定。重试时沿用最初的共同起点。 */
   race?: { id: string; commit: string; ref: string; turn?: number; delivered?: RaceTurn };
   child: string | null;
@@ -44,16 +46,19 @@ export function view(row: RecordTask): DelegationTask {
     childThreadId: row.child, driverId: input.driverId, instanceId: input.providerInstanceId ?? null,
     model: input.model ?? null, effort: input.effort ?? null, worktree: input.worktree ?? 'root',
     title: task.title, state: task.state, reason: task.reason, result: row.result,
+    ...(awaitingInstall(task) ? { waitingForInstall: true } : {}),
     ...(task.state === 'waiting' && row.saving ? { waitingForCheckpoint: true } : {}),
     consecutiveStartFailures: task.consecutiveStartFailures, createdAt: row.created, updatedAt: row.updated,
     // 旧记录中等待状态只写在任务上，历史尝试不受影响。
     attempts: task.attempts.map(({ id, n, state, startedAt, endedAt, unproven }, index) => ({
       id, n, startedAt, endedAt, unproven,
-      state: task.state === 'waiting' && index === task.attempts.length - 1 && state === 'running' ? 'waiting' : state,
+      state: task.state === 'waiting' && index === task.attempts.length - 1 && (state === 'running' || state === 'starting') ? 'waiting' : state,
     })),
   };
 }
 
+// 安装确认发生在首条消息入队之前，普通审批的尝试已经进入 running 或 waiting。
+export const awaitingInstall = (task: Task) => task.state === 'waiting' && task.attempts.at(-1)?.state === 'starting';
 export const holding = (task: Task) => ['starting','running','waiting','stopping','unknown'].includes(task.state);
 export const latest = (record: RecordTask) => record.task.attempts.at(-1)!;
 
@@ -194,7 +199,8 @@ export class TaskJournal {
     }
     const finished = ledger.unackedCompletions()[0];
     const label = row.taskNumber ? '#' + row.taskNumber + ' · ' : '';
-    const text = '[Ruddan] ' + label + task.title + ' · ' + describe[task.state] + ' · 第 ' + attempt.n + ' 次尝试';
+    const phase = awaitingInstall(task) ? '等待安装确认' : describe[task.state];
+    const text = '[Ruddan] ' + label + task.title + ' · ' + phase + ' · 第 ' + attempt.n + ' 次尝试';
     if (finished) {
       if (row.race && task.state === 'completed') {
         // 与任务回执一起留存 Git 对象号，不复制正文，不把后续对话当作这次交付。
@@ -211,8 +217,10 @@ export class TaskJournal {
       ledger.ackCompletion(task.id);
     } else sink.add(parent, { type: 'notice', message: text,
       taskProgress: { taskId:task.id, ...(row.taskNumber && { taskNumber: row.taskNumber }),
+        ...(task.state === 'waiting' && row.saving ? { waitingForCheckpoint: true as const } : {}),
+        ...(awaitingInstall(task) ? { waitingForInstall: true as const } : {}),
         attemptId:attempt.id, state:task.state, attempt:attempt.n } });
-    if (row.child) sink.add(row.child, { type: 'notice', message: '[Ruddan] 子任务 · ' + describe[task.state] });
+    if (row.child) sink.add(row.child, { type: 'notice', message: '[Ruddan] 子任务 · ' + phase });
     this.write(row);
   }
 }

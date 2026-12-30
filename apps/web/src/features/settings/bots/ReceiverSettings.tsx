@@ -45,7 +45,7 @@ export function ReceiverSettings({ value, saved, change, bindingId }: Props) {
     </label>
     {direct ? <p className="m-form__hint">{saved
       ? en ? 'After saving, switch the platform callback back to this host.' : '保存后，请把平台的回调地址改回本机入口。'
-      : en ? 'Optional. Requires your own always-on receiver.' : '选填。需要你自己部署一台常在线的收件机。'}</p> : <>
+      : en ? 'For guided setup, save first and open Connection & activity. Select this for manual setup.' : '首次使用请先保存，再到「接入与记录」快速接入。已有地址和令牌可勾选后手动配置。'}</p> : <>
       <p className="m-form__hint">{en
         ? 'Use a receiver you control. Sync it with this host at least once. It can hold tasks for 24 hours. Review each one on this host before starting it. Offline approvals are never queued.'
         : '请先连接并同步一次自己的收件机。它最多暂存任务 24 小时，本机重连后需逐条确认才会启动。离线审批不排队。'}</p>

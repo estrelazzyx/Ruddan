@@ -121,6 +121,7 @@ export const METHOD_META = {
   'im.retry': { scopes: ['settings:write', 'session:manage'], access: 'session', threadScoped: false },
   'im.inspectOffline': { scopes: ['settings:write', 'session:manage'], access: 'session', threadScoped: false },
   'im.resolveOffline': { scopes: ['settings:write', 'session:manage'], access: 'session', threadScoped: false },
+  'im.setupReceiver': { scopes: ['settings:write', 'session:manage'], access: 'session', threadScoped: false },
   'race.list': { scopes: ['thread:read'], access: 'session', threadScoped: true },
   'race.create': { scopes: ['thread:read', 'thread:write', 'terminal:operate'], access: 'session', threadScoped: true },
   'race.compare': { scopes: ['thread:read'], access: 'session', threadScoped: true },

@@ -4,6 +4,8 @@ import { useGuestIntent, useRemoteSession, useTransport, useTransportStatus } fr
 import { useLocale, useT } from '../../lib/i18n/index.ts';
 import type { ProviderInstanceCheck, ProviderInstanceSettings, Transport } from '../../lib/transport.ts';
 import { Link, useLocation } from '../../lib/router.ts';
+import { canManageBots } from './bots/available.ts';
+import { canManageTriggers } from './triggers/available.ts';
 import { canManagePaths } from './provider-path.ts';
 import { useSectionFocus } from '../../lib/section-focus.ts';
 import { toTransportError, useTransportCall } from '../threads/shared/hooks.ts';
@@ -48,7 +50,8 @@ function ProfileSettings({ client, host }: { client: Transport; host: string }) 
   const shown = filter ? rows.filter(row => row.driverId === filter.id) : rows;
   const original = editor?.original;
   const current = rows.find(row => row.id === original?.id);
-  const stale = !!original && !!list.data && original.updatedAt !== current?.updatedAt;
+  const inUse = current?.usedByTrigger ? 'triggerAccount' : current?.usedByBot ? 'botAccount' : null;
+  const stale = !!original && !!list.data && (original.updatedAt !== current?.updatedAt || !!inUse);
   const busy = !!pending || list.loading || list.refreshing;
   const clear = () => { setIssue(''); setMessage(''); };
   const edit = (row?: Profile) => {
@@ -137,15 +140,23 @@ function ProfileSettings({ client, host }: { client: Transport; host: string }) 
       const result = check?.revision === row.updatedAt ? check.result : undefined;
       const flags = result && Object.keys(result.supports).filter(key => result.supports[key]);
       const command = login?.id === row.id && login.revision === row.updatedAt ? login.command : null;
+      const manageBots = row.usedByBot && canManageBots(client);
+      const manageTriggers = row.usedByTrigger && canManageTriggers(client);
       return <article key={row.id} className="m-profiles__row" aria-label={row.label}>
         <div className="m-set-row__text">
           <strong className="m-set-row__label m-profiles__label"><AgentMark id={row.driverId} size={17} />{row.label}</strong>
           <span className="m-set-row__hint">{agents.find(a => a.id === row.driverId)?.name ?? row.driverId}
-            {' · '}{t(m, 'limitInfo', { count: row.maxConcurrentTurns })}{row.referenced && ' · ' + t(m, row.usedByTrigger ? 'triggerAccount' : row.usedByBot ? 'botAccount' : 'referenced')}</span>
+            {' · '}{t(m, 'limitInfo', { count: row.maxConcurrentTurns })}{row.referenced && !row.usedByTrigger && !row.usedByBot && ' · ' + t(m, 'referenced')}
+            {row.usedByTrigger && ' · ' + t(m, 'triggerAccount')}
+            {row.usedByBot && ' · ' + t(m, 'botAccount')}</span>
+          {(manageBots || manageTriggers) && <div className="m-provider-links">
+            {manageBots && <Link to="/settings?panel=bots">{locale === 'en' ? 'Manage bots' : '管理机器人'}</Link>}
+            {manageTriggers && <Link to="/settings?panel=triggers">{locale === 'en' ? 'Manage schedules' : '管理定时任务'}</Link>}
+          </div>}
         </div>
         <div className="m-profiles__buttons" role="group" aria-label={t(m, 'actions', { name: row.label })}>
           <Button size="sm" disabled={busy} loading={pending === row.id} onClick={() => probe(row)}>{t(m, 'probe')}</Button>
-          <Button size="sm" disabled={busy || row.usedByTrigger} onClick={() => edit(row)}>{t(m, 'edit')}</Button>
+          <Button size="sm" disabled={busy || row.usedByTrigger || row.usedByBot} onClick={() => edit(row)}>{t(m, 'edit')}</Button>
           {!row.referenced && <Button size="sm" variant="ghost" disabled={busy} onClick={() => remove(row)}>{t(m, 'remove')}</Button>}
         </div>
         {result && <div className="m-profiles__check" role="status">
@@ -173,7 +184,7 @@ function ProfileSettings({ client, host }: { client: Transport; host: string }) 
       </div>
     </form>}
     {(issue || stale || list.error) && <div role="alert" className="m-error">
-      {stale ? t(m, 'conflict') : issue || t(m, 'failedList')}
+      {stale ? t(m, inUse ?? 'conflict') : issue || t(m, 'failedList')}
     </div>}
     {message && <span className="m-form__hint" role="status">{message}</span>}
     {(!editor || issue || stale || list.error) && <div className="m-profiles__head">

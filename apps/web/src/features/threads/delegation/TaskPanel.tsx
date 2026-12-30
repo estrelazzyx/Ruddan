@@ -54,9 +54,8 @@ function Task({ thread, task, messages, context, expanded, toggle, editable, lin
   const when = (ms: number) => new Date(ms).toLocaleString(en ? 'en' : 'zh-CN');
   const checkpoint = task.waitingForCheckpoint === true;
   const link = parent ? (en ? 'Back to parent chat' : '返回主对话')
-    : checkpoint && editable && client.supports('checkpoint.retry')
-      ? (en ? 'Open chat to retry save' : '去子对话补存') : (en ? 'Open child separately' : '单独打开子对话');
-  const status = checkpoint ? (en ? 'Save pending' : '待补存') : states[task.state][en ? 1 : 0];
+    : (en ? 'Open child separately' : '单独打开子对话');
+  const status = task.waitingForInstall ? (en ? 'Setup pending' : '待启动') : checkpoint ? (en ? 'Save pending' : '待补存') : states[task.state][en ? 1 : 0];
   return <article className="m-task" data-task={task.taskId} data-state={task.state} data-parent={parent} data-expanded={expanded}>
     {reader ? <>
       <div className="m-task-peer">
@@ -82,16 +81,23 @@ function Task({ thread, task, messages, context, expanded, toggle, editable, lin
     </button>}
     <div className="m-task__content" id={content} hidden={!expanded}>
       {expanded && <>
-        {checkpoint ? <p className="m-task-hint" data-task-save-pending="">
-          {en ? 'The turn ended. Retry saving the checkpoint in the child chat. This won’t run the task again.'
-            : '回合已结束，请在子对话里补存检查点。补存不会重新执行任务。'}
+        {task.waitingForInstall ? <p className="m-task-hint" data-task-install-pending="">
+          {parent ? (en ? 'Continue this task from the parent chat after setup is approved on the host.'
+            : '主机核准安装后，请在主对话中继续任务。')
+            : client.session && !task.installReady ? (en ? 'Check setup on the host, then refresh the task list.'
+              : '请在主机上核对安装命令，再刷新任务列表。')
+            : (en ? 'Task saved. The agent has not started yet.' : '任务已保留，智能体尚未启动。')}
+        </p> : checkpoint ? <p className="m-task-hint" data-task-save-pending="">
+          {en ? 'The turn ended. Its result will return to the parent after the checkpoint is saved.'
+            : '本轮已结束，补存检查点后会把结果送回主对话。'}
         </p> : task.reason && <p className="m-task-hint" dir="auto">{task.reason}</p>}
         {task.state === 'completed' && !task.result && <p className="m-task-hint" data-task-empty-result="">
           {en ? 'Completed without a text excerpt.' : '任务已完成，没有可展示的文字摘要。'}
         </p>}
         <div className="m-task-actions">
           <span className="m-task-hint">{task.worktree === 'new' ? (en ? 'Separate worktree' : '独立工作树')
-            : (en ? 'Shared directory' : '共用目录')}</span>
+            : task.worktree === 'parent' ? (en ? 'Parent directory' : '主对话目录')
+            : thread.projectId ? (en ? 'Project root' : '项目根目录') : (en ? 'Shared directory' : '共用目录')}</span>
           {focus && <button type="button" data-task-focus="" className="m-action-link" onClick={focus}>
             {en ? 'Focus chat' : '专注查看'}
           </button>}
@@ -99,9 +105,10 @@ function Task({ thread, task, messages, context, expanded, toggle, editable, lin
             {link}<Icon name="right" size={14} />
           </Link>}
         </div>
-        {other && client.supports('thread.history') && <div className="m-task-log">
+        {other && (parent || !task.waitingForInstall) && client.supports('thread.history') && <div className="m-task-log">
           <h4>{parent ? (en ? 'Parent conversation' : '主对话消息') : (en ? 'Child conversation' : '子对话消息')}</h4>
           <RelatedLog key={other} id={other} label={recipient ?? (parent ? (en ? 'Parent chat' : '主对话') : task.title)} source={thread}
+            retrySave={!parent && checkpoint && editable ? { blocked: context.stale, reload: context.reload } : undefined}
             quote={!parent && editable && client.supports('thread.send') ? 'child' : undefined} />
         </div>}
         <TaskMail recipient={recipient} key={task.attempts.at(-1)?.id} task={task} messages={messages} context={context}
@@ -158,7 +165,8 @@ export function TaskPanel({ thread, events, inline }: { inline: boolean; thread:
     : parent && !canMessage(parent.state) ? 'ancestor' : null);
   const editable = blocked !== 'archived' && blocked !== 'workspace' && blocked !== 'im' && blocked !== 'trigger';
   const canCreate = allowed && !blocked;
-  const context = { threadId, reload: refresh, stale: !!list.error || list.refreshing, canCreate };
+  const context = { threadId, reload: refresh, stale: !!list.error || list.refreshing, canCreate,
+    canResume: allowed && (!blocked || blocked === 'capacity') };
   const links = list.data?.links;
   const empty = !children.length && !parent && !links?.length;
   const match = target && locateAttempt(children, target);

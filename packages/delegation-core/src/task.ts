@@ -198,6 +198,24 @@ export class TaskLedger {
     return attempt;
   }
 
+  /** 派发前等待人工处理。尝试还没有送达，下次继续同一次尝试，不计为一次进程启动。 */
+  deferStart(taskId: string, reason: string): void {
+    const task = this.require(taskId);
+    allow(task, '暂缓启动', ['starting']);
+    task.state = 'waiting';
+    task.reason = reason;
+  }
+
+  resumeStart(taskId: string): void {
+    const task = this.require(taskId);
+    allow(task, '继续启动', ['waiting']);
+    if (task.attempts.at(-1)?.state !== 'starting') {
+      throw new TaskError('invalid-transition', '已经派发的任务不能继续启动。');
+    }
+    task.state = 'starting';
+    task.reason = null;
+  }
+
   /** 拿到了提供方「回合已开始」之类的真实信号才算启动成功，连续失败的计数在这里清零。 */
   markStarted(taskId: string, attemptId: string): void {
     const task = this.require(taskId);

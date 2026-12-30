@@ -12,7 +12,7 @@ type Request =
   | { method: 'delegation.control'; params: Omit<DelegationControl, 'threadId' | 'commandId'> }
   | { method: 'delegation.message'; params: { taskId: string; text: string; attemptId?: string } };
 
-export type Context = { threadId: string; reload: () => void; stale: boolean; canCreate: boolean };
+export type Context = { threadId: string; reload: () => void; stale: boolean; canCreate: boolean; canResume?: boolean };
 type Attempt = { key: string; id: string };
 
 // 只接受主动提交。断线或回执丢失后保留输入，同一操作由人再次提交时沿用原标识。

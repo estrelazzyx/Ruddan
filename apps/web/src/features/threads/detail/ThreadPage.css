@@ -287,6 +287,12 @@
   min-width: 0;
 }
 
+.m-checkpoint-pending details { margin-top: 5px; min-width: 0; }
+.m-checkpoint-pending summary { cursor: pointer; color: var(--m-accent); }
+.m-checkpoint-pending pre {
+  white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; margin: 5px 0 0;
+  max-height: min(150px,25dvh); overflow: auto; overscroll-behavior: contain;
+}
 .m-checkpoint-pending strong {
   color: var(--m-danger);
 }

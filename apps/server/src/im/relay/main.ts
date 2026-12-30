@@ -1,28 +1,19 @@
 /** 独立、自托管收件机。不会随 Ruddan 主机启动。 */
-import { chmodSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { platformConfigFields } from '@marina/im-gateway/config';
-import { routesOf } from './config.ts';
+import { homedir } from 'node:os';
+import { config, managedConfig, pendingBinding } from './local-config.ts';
+import { promptBinding, SetupCancelled } from './wizard.ts';
 import { uuid } from './protocol.ts';
 import { listenReceiver } from './transport.ts';
 
-function config(path:string) {
-  const fd=openSync(path,constants.O_RDONLY|(constants.O_NOFOLLOW??0));
-  try {
-    const stat=fstatSync(fd);
-    if (!stat.isFile() || stat.size>1_048_576 || process.platform!=='win32' && (stat.mode&0o077)) {
-      throw new Error('配置文件需仅本人可读写。');
-    }
-    const input=JSON.parse(readFileSync(fd,'utf8'));
-    const bindings=[...routesOf(input.bindings).values()];
-    if (!Number.isInteger(input.port) || input.port<1024 || input.port>65535) throw new Error('端口不正确。');
-    return {bindings,port:Number(input.port)};
-  } finally {closeSync(fd);}
-}
-
 function usage() {
   const app=process.argv[1]?.endsWith('.mjs')?'ruddan-receiver.mjs':'apps/server/src/im/relay/main.ts';
+  console.error('node '+app+'                     首次接入或启动已有收件机');
+  console.error('node '+app+' --setup             添加另一个机器人');
+  console.error('node '+app+' --check             检查已接入的机器人');
   console.error('node '+app+' --init <平台> <绑定ID> <新配置.json>');
   console.error('node '+app+' [--check] <私有配置.json>');
   console.error('平台  dingtalk / wecom / feishu / telegram / slack / discord');
@@ -55,18 +46,26 @@ async function main() {
   }
   const check=args[0]==='--check';
   const filename=args[check?1:0];
-  if (!filename || args.length!==(check?2:1)) {
+  if (args.length>(check?2:1) || (filename?.startsWith('-') && (check || filename!=='--setup'))) {
     usage();
     process.exitCode=2;
     return;
   }
-  const path=resolve(filename);
-  const {bindings,port}=config(path);
+  const path=filename && filename!=='--setup' ? resolve(filename) : undefined;
+  const directory=join(path?dirname(path):homedir(),'.ruddan-receiver');
+  const {bindings,port}=path ? config(path) : managedConfig(directory,process.env.RUDDAN_RECEIVER_PORT);
   if (check) {
+    if (!bindings.length) {
+      console.error('还没有已接入的机器人。请在交互式终端启动收件机。');
+      process.exitCode=1;
+      return;
+    }
     console.log('配置格式通过，共 '+bindings.length+' 个绑定。未联网或启动服务。');
     return;
   }
-  const directory=join(dirname(path),'.ruddan-receiver');
+  const draft=!path && (!bindings.length || filename==='--setup') ? await promptBinding(bindings) : undefined;
+  const beforeRegister=draft ? pendingBinding(directory,port,draft,console.log) : undefined;
+  if (draft) bindings.push(draft);
   mkdirSync(directory,{mode:0o700,recursive:true});
   const stat=lstatSync(directory);
   if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('收件目录不可用。');
@@ -77,13 +76,30 @@ async function main() {
     if (!fstatSync(fd).isFile()) throw new Error('收件记录不可用。');
     if (process.platform!=='win32') chmodSync(database,0o600);
   } finally {closeSync(fd);}
-  const listener=await listenReceiver({bindings,database,fetch},port);
+  const listener=await listenReceiver({bindings,database,fetch,beforeRegister},port);
   console.log('Ruddan 自托管收件机已在 '+listener.url+' 就绪。请核对执行主机上的连接状态。');
+  if (draft) {
+    console.log('请仅将下列两个完整路径转发到上面的本机地址，保留原始请求和 Authorization。');
+    console.log('/api/im/'+draft.id);
+    console.log('/api/im-receiver/'+draft.id);
+    console.log('返回主机填写收件机的 HTTPS 地址，点击「检查连接」和「确认切换」。');
+    console.log('确认前新配置仅在内存中。若资料填错，按 Ctrl+C 后重新启动向导。');
+  }
   const stop=()=>{void listener.close();};
   process.once('SIGTERM',stop);
   process.once('SIGINT',stop);
 }
-if (import.meta.main) void main().catch(()=>{
+if (import.meta.main) void main().catch((error:unknown)=>{
+  if (error instanceof SetupCancelled) {
+    console.error(error.message);
+    process.exitCode=2;
+    return;
+  }
+  if ((error as NodeJS.ErrnoException)?.code==='EADDRINUSE') {
+    console.error('本机端口已被占用。若收件机已运行，请回到原窗口。添加新机器人前请先停止原进程。');
+    process.exitCode=1;
+    return;
+  }
   console.error('收件机无法启动。请检查配置文件权限、绑定、令牌、数据目录及端口。');
   process.exitCode=1;
 });

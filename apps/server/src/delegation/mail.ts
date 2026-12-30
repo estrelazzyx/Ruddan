@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { RpcError, type DelegationMessage } from '@marina/contracts';
 import { requireLiveThread } from '../managed.ts';
-import { latest, type TaskJournal } from './journal.ts';
+import { awaitingInstall, latest, type TaskJournal } from './journal.ts';
 
 function read(journal: TaskJournal, id: string): DelegationMessage {
   const record = journal.db.prepare('SELECT id, task AS taskId, sender AS fromThreadId, recipient AS toThreadId, ' +
@@ -66,7 +66,7 @@ export async function deliver(journal: TaskJournal, input: { threadId: string; t
   if (!row.child || (threadId !== row.input.threadId && threadId !== row.child)) {
     throw new RpcError('permission_denied', '只能在直属父子对话之间发送协作消息。');
   }
-  if (!['running','waiting','completed'].includes(row.task.state)) {
+  if (awaitingInstall(row.task) || !['running','waiting','completed'].includes(row.task.state)) {
     throw new RpcError('conflict', '当前任务不能接收消息。');
   }
   const attemptId = latest(row).id;

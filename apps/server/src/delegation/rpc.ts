@@ -52,14 +52,16 @@ export const delegationHandlers: Handlers = {
   'delegation.create': async (ctx, conn, raw) => {
     const s = service(ctx, conn);
     const input = recordOf(raw);
-    const worktree = input.worktree ?? 'root';
-    if (worktree !== 'new' && worktree !== 'root') invalid('请选择当前项目或独立工作树。');
+    const threadId = textOf(input, 'threadId');
+    const worktree = input.worktree ?? (input.linked === undefined &&
+      ctx.orchestrator.store.getThread(threadId)?.workspace === 'worktree' ? 'parent' : 'root');
+    if (worktree !== 'new' && worktree !== 'root' && worktree !== 'parent') invalid('请选择主对话目录、项目根或独立工作树。');
     if (Object.keys(input).some(k => !['threadId','title','prompt','driverId','model','effort','providerInstanceId','worktree','commandId','linked'].includes(k))) {
       invalid('委派仅允许指定任务、智能体和本机工作区。');
     }
     const commandId = textOf(input, 'commandId');
     return { task: await s.create({
-      threadId: textOf(input, 'threadId'), commandId, linked: linkedProject(ctx, conn, input, commandId), prompt: nonempty(textOf(input, 'prompt', 60_000)),
+      threadId, commandId, linked: linkedProject(ctx, conn, input, commandId), prompt: nonempty(textOf(input, 'prompt', 60_000)),
       title: optionalText(input, 'title', 200)?.trim(), driverId: textOf(input, 'driverId', 64), worktree,
       model: optionalText(input, 'model', 200), effort: optionalText(input, 'effort', 32),
       providerInstanceId: optionalText(input, 'providerInstanceId'),

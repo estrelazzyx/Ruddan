@@ -31,3 +31,40 @@
   min-height: 30px; padding-block: 3px; text-overflow: ellipsis;
 }
 @media (pointer: coarse) { .m-related__tools select { min-height: 44px; } }
+
+
+/* 只在已打开的分栏读取同一环境的待办。展开后保留标题和关闭入口，正文在窗格里滚动。 */
+.m-related-requests {
+  min-height: 0; min-width: 0; flex: 0 0 auto; display: flex; flex-direction: column;
+  border: 1px solid var(--m-border); border-radius: 9px; overflow: hidden; background: var(--m-bg);
+}
+.m-related-requests > button {
+  display: flex; min-width: 0; align-items: center; text-align: start; gap: 7px;
+  padding: 6px 9px; font: inherit; font-size: 13px; border: 0; cursor: pointer;
+  flex: none; color: var(--m-accent); background: var(--m-bg-selected); min-height: 34px;
+}
+.m-related-requests > button:hover { background: var(--m-bg-hover); }
+.m-related-requests > button :is(strong,svg) { flex: none; }
+.m-related-requests > button span {
+  flex: 1; min-width: 0; font-size: 12px; color: var(--m-fg);
+  text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+}
+.m-related-requests[data-reviewing=false] { max-height: min(144px,28dvh); overflow-y: auto; }
+.m-related:has(> .m-related-requests[data-reviewing=true]) { min-height: min(242px,56dvh); }
+.m-related-requests[data-reviewing=true] { flex: 0 1 auto; }
+.m-related:has(> .m-related-requests[data-reviewing=true]) .m-related__scroll { flex: 1 1 46px; min-height: 40px; }
+.m-related-card {
+  flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain;
+  padding: 10px; overflow-wrap: anywhere; container: request / inline-size; scrollbar-width: thin;
+}
+.m-related-card .m-request__feedback button { flex: none; white-space: nowrap; }
+.m-related-card .m-request.m-request--plain { padding: 0; }
+.m-related__error summary { cursor: pointer; }
+.m-related-card .m-request, .m-related-card .m-request__feedback, .m-related-card .m-request__field { min-width: 0; }
+@container request (max-width: 330px) {
+  .m-related-card .m-request__feedback { display: grid; grid-template-columns: minmax(0,1fr); }
+  .m-related-card .m-request__options { gap: 7px; }
+}
+@media (pointer:coarse) { .m-related-requests > button, .m-related-card button { min-height: 44px; } }
+.m-task-log > .m-checkpoint-pending { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; flex: none; }
+.m-task-log > .m-checkpoint-pending button { justify-self: start; }

@@ -6,6 +6,7 @@ import { Link } from '../../../lib/router.ts';
 import { useVisitState } from '../../../lib/useVisitState.ts';
 import { projectName } from '../../inbox/aggregate.ts';
 import { BotActivity } from './BotActivity.tsx';
+import { QuickReceiver } from './QuickReceiver.tsx';
 import { PendingTasks } from './PendingTasks.tsx';
 import { ButtonHelp, ReceiverDetails, RouteStatus } from './RouteStatus.tsx';
 import { approvalRoute, callback } from './route.ts';
@@ -65,8 +66,8 @@ function Routing({ en, receivers }: { en: boolean; receivers: boolean }) {
     <p>{en ? <>With direct callbacks, use <code>ruddan status</code> to see tasks this host has received. An offline host cannot receive or reply. Check again after reconnecting. The browser’s “Send a task” queue is separate and allows manual reassignment.</> :
       <>直连时，本机收件后可用 <code>ruddan status</code> 查排队进度。主机离线时无法收件或回复，恢复后请先核对。浏览器的「跨环境派活」另有本地队列，可手动改派。</>}</p>
     {receivers && <p data-offline-help="">{en
-      ? 'To receive offline tasks, add a self-hosted receiver when editing a bot. It needs the platform credentials, a separate token per bot, and one sync before this host goes offline. Review tasks here within 24 hours. If both machines are offline, new messages cannot be received. Offline approvals are not queued.'
-      : '需要离线收件时，在编辑机器人时选择「本机离线时也接收任务」。自托管收件机需配置平台凭据和每个机器人的独立令牌。首次同步后，它可以暂存任务 24 小时，需回本页确认。两台机器都离线时无法收件，离线审批不排队。'}</p>}
+      ? 'For offline tasks, save the bot and open Connection & activity. Pair a self-hosted receiver and sync it once. Review tasks here within 24 hours. If both machines are offline, new messages cannot be received. Offline approvals are not queued.'
+      : '需要离线收件时，先保存机器人，在「接入与记录」连接自托管收件机。首次同步后，它可以暂存任务 24 小时，需回本页确认。两台机器都离线时无法收件，离线审批不排队。'}</p>}
     <p>{en ? 'For each bot, this host shows up to 40 recent entries. Cleanup removes settled entries older than 7 days. Queued and active work may remain longer.' :
       '每个机器人最多显示最近 40 条收发记录。收发结束且超过 7 天的记录在下次清理时删除。排队或处理中的任务可能保留更久。'}</p>
     <p>{en ? 'After 24 hours you cannot resend approval requests, questions or status reports. Removing a bot clears its local credentials and message history. Existing chats remain.' :
@@ -83,6 +84,7 @@ export default function BotSettings() {
   const list=useTransportCall('im.list',{},[]);
   const [editor,edit]=useState<ImBinding|'new'|null>(null);
   const [selected,select]=useVisitState('selectedBot','','settings.bots');
+  const [wizard,showWizard]=useState('');
   const [error,fail]=useState('');
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
@@ -95,6 +97,10 @@ export default function BotSettings() {
     bindings: list.data.bindings.filter(b=>b.revision!==removedRevision),
     offline: list.data.offline?.filter(row=>row.id!==resolvedInput),
   };
+  // 默认程序无需额外读取。只用与配置选择器相同的名称摘要，不能拿同一驱动的其他账号代替缺失项。
+  const accountIds=info?.bindings.map(b=>b.providerInstanceId).filter(Boolean).sort().join(',') ?? '';
+  const accounts=useTransportCall('provider.instances',{},[accountIds],
+    !editor && !!accountIds && client.supports('provider.instances'));
   const refresh=list.reload;
   useEffect(()=>{
     if (editor) return;
@@ -127,8 +133,9 @@ export default function BotSettings() {
     markResolved(params.inputId);
     setMessage(params.decision==='start' ? (en?'Task queued on this host.':'任务已在本机排队。') : (en?'Task discarded.':'已丢弃任务。'));
   },en?'This task could not be processed. Check for changes to the task, project or capacity.':'任务、项目或并发状态已变化，请重新核对。');
-  const save=(input:Save)=>void run(async()=>{
+  const save=(input:Save,pair=false)=>void run(async()=>{
     const {binding}=await client.call('im.save',input);
+    showWizard(pair?binding.revision:'');
     removeRevision(input.edit?.expectedRevision);
     edit(null);select(binding.id);
     setMessage(binding.enabled?(en?'Bot saved.':'机器人已保存。'):(en?'Paused.':'已暂停接收。'));
@@ -148,15 +155,15 @@ export default function BotSettings() {
       <p className="m-form__hint">{en?'Assign tasks from chat to this host.':'通过聊天平台给这台主机派活，处理审批。'}</p>
       <div className="m-bots__buttons">
         {info.bindings.length>0 && <Button type="button" data-bot-reload="" variant="ghost" size="sm" disabled={busy||list.loading}
-          onClick={()=>{clear();list.reload();}}>{en?'Refresh':'刷新状态'}</Button>}
+          onClick={()=>{clear();list.reload();if (accountIds) accounts.reload();}}>{en?'Refresh':'刷新状态'}</Button>}
         <Button type="button" size="sm" data-add-bot="" variant="primary" disabled={busy} onClick={()=>{clear();edit('new');}}>{en?'Add bot':'添加机器人'}</Button>
       </div>
     </div>}
     {list.loading && <span role="status">{en?'Loading…':'正在读取…'}</span>}
     {info && editor && <BotEditor info={info} receivers={receivers} original={editor==='new'?undefined:editor} busy={busy}
-      save={value=>{
+      guided={client.supports('im.setupReceiver')} save={(value,pair)=>{
         if (editor!=='new' && waiting(editor) && !window.confirm(loss+(en?'Save changes?':'仍然保存？'))) return;
-        save(value);
+        save(value,pair);
       }} cancel={()=>{edit(null);clear();list.reload();}} />}
     {message && <div role="status" className="m-form__hint">{message}</div>}
     {(error || list.error) && <div role="alert" className="m-error">{error || (en?'Bot settings unavailable.':'未能读取聊天机器人配置。')}</div>}
@@ -176,6 +183,10 @@ export default function BotSettings() {
       {!info.bindings.length && !list.refreshing && <p className="m-bots__empty">{info.platforms.map(p=>platforms(en)[p.id]).join(' · ')}</p>}
       {info.bindings.map(b=>{
         const open=selected===b.id;
+        const account=b.providerInstanceId
+          ? accounts.data?.instances.find(a=>a.id===b.providerInstanceId && a.driverId===b.driverId)?.label
+            ?? (accounts.loading ? (en?'Loading…':'正在读取…') : (en?'Check selected account':'请核对所选账号'))
+          : (en?'Program login':'程序登录');
         const events=info.recent.filter(item=>item.bindingId===b.id);
         const jobs=info.tasks?.filter(item=>item.bindingId===b.id)??[];
         const seen=!!(events.length || jobs.length);
@@ -185,7 +196,7 @@ export default function BotSettings() {
             <span className="m-bots__state" data-live={b.enabled && b.credentialsReady}>{!b.credentialsReady?(en?'Check credentials':'请核对凭据'):
               !b.enabled?(en?'Paused':'已暂停'):b.lastReceivedAt?(en?'Received commands':'已收到命令'):(en?'Waiting for commands':'等待首条命令')}</span>
           </div>
-          <p>{platforms(en)[b.platform]} · {driverName(b.driverId,en)} · {b.model?modelName(b.model):(en?'Default model':'默认模型')}
+          <p>{platforms(en)[b.platform]} · {driverName(b.driverId,en)} · <bdi data-bot-account="">{account}</bdi> · {b.model?modelName(b.model):(en?'Default model':'默认模型')}
             {b.effort?' · '+effortName(b.effort,en,b.driverId):''}</p>
           <RouteStatus bot={b} listing={info}/>
           <p className="m-bots__project" title={b.projectId}><bdi>{projectName(b.projectId)}</bdi>
@@ -193,12 +204,22 @@ export default function BotSettings() {
             {b.activeJobs>0 && <span> · {en?b.activeJobs+' active':b.activeJobs+' 进行中'}</span>}
           </p>
           <div className="m-bots__buttons">
-            <Button type="button" size="sm" aria-expanded={open} data-bot-details="" onClick={()=>select(open?'':b.id)}>
+            <Button type="button" size="sm" aria-expanded={open} data-bot-details="" onClick={()=>{showWizard('');select(open?'':b.id);}}>
               {open?(en?'Collapse':'收起'):(en?'Connection & activity':'接入与记录')}</Button>
             <Button type="button" size="sm" data-bot-edit="" disabled={busy} onClick={()=>{clear();edit(b);}}>{en?'Edit':'编辑'}</Button>
             <Button type="button" size="sm" data-bot-toggle="" disabled={busy} onClick={()=>toggle(b)}>{b.enabled?(en?'Pause':'暂停'):(en?'Enable':'启用')}</Button>
           </div>
           {open && <>
+            {online && !list.error && b.enabled && b.credentialsReady && client.supports('im.setupReceiver') &&
+              <QuickReceiver key={b.revision} bot={b} open={wizard===b.revision}
+                setOpen={value=>showWizard(value?b.revision:'')} busy={busy} run={action=>void run(async()=>{
+                if (await action()==='saved') {
+                  showWizard('');
+                  removeRevision(b.revision);
+                  setMessage(en?'Switched. Wait for “Receiver connected” before updating the callback in the platform console.':
+                    '已切换。等状态显示「收件机已连接」后，把平台回调改为接入说明中的地址。');
+                }
+              },en?'Settings changed. Check the refreshed bot before continuing.':'设置已变化，请核对更新后的机器人。')}/>}
             <BotActivity rule={b} jobs={jobs} events={events} busy={busy} onRetry={item=>{
               if (window.confirm(en?'Resend only this notification? The chat may already have received it.':'仅重发通知，不重新执行任务。原消息可能已送达，确认重发？')) {
                 void run(async()=>{

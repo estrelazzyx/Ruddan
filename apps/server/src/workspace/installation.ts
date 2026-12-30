@@ -15,13 +15,16 @@ export function localCommandAccess(conn: Connection): void {
 /** 只返回本次核对所需的数据，不返回安装日志或其他线程的批准。 */
 export function installInfo(ctx: AppContext, conn: Connection, params: RpcParams<'workspace.installInfo'>): WorktreeInstallation {
   localCommandAccess(conn);
-  const threadId = textOf(recordOf(params), 'threadId');
-  const workspace = ctx.orchestrator.modules.workspace;
-  const thread = ctx.orchestrator.getThread(threadId);
+  return inspectInstallation(ctx.orchestrator, textOf(recordOf(params), 'threadId'));
+}
+
+export function inspectInstallation(core: AppContext['orchestrator'], threadId: string): WorktreeInstallation {
+  const workspace = core.modules.workspace;
+  const thread = core.store.getThread(threadId);
   const record = workspace.getWorktree(threadId);
   if (!thread || !record) throw new RpcError('not_found', '找不到此线程的工作树');
   const { projectRoot, path: cwd, installStatus } = record;
-  if (thread.isArchived || record.archivedAt !== null || thread.workspace !== 'worktree' ||
+  if (thread.isArchived || (record.threadId === threadId && record.archivedAt !== null) || thread.workspace !== 'worktree' ||
       thread.projectId !== projectRoot || thread.cwd !== cwd) {
     throw new RpcError('conflict', '工作树已归档或已更换，请刷新线程');
   }
@@ -29,7 +32,7 @@ export function installInfo(ctx: AppContext, conn: Connection, params: RpcParams
   if (!record.checkoutKey || checkoutKey(cwd) !== record.checkoutKey || canonicalProjectRoot(projectRoot) !== projectRoot) {
     return { ...base, state: 'unavailable', problem: 'directory' };
   }
-  if (installStatus === 'not-needed') return { ...base, state: 'not-needed' };
+  if (record.threadId !== threadId || installStatus === 'not-needed') return { ...base, state: 'not-needed' };
   const loaded = workspace.loadConfig(projectRoot);
   if (!loaded.ok) {
     if (record.ready) return { ...base, state: 'done' };

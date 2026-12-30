@@ -111,13 +111,19 @@ export class Profiles {
       .map(row => instanceOf(row, referenced.has(row.id), !!accounts?.has(row.id), !!triggerAccounts?.has(row.id))) };
   }
 
+  private checkAccountUse(id: string, action: '修改' | '移除') {
+    if (this.activeTriggerAccounts?.().has(id)) throw new RpcError('conflict', '请先停用使用这个账号的定时任务或 Webhook，再' + action + '账号。');
+    if (this.activeBotAccounts?.().has(id)) throw new RpcError('conflict', '有机器人正在使用这个账号，请先暂停机器人或为它更换账号。');
+  }
+
   save(conn: Connection, params: unknown) {
     local(conn);
     const p = fields(params, ['id', 'expectedUpdatedAt', 'config']);
     const old = p.id === undefined ? null : this.require(textOf(p, 'id'));
-    if (old && this.activeTriggerAccounts?.().has(old.id)) throw new RpcError('conflict', '请先停用使用这个账号的定时任务或 Webhook，再修改账号。');
-    if (old) sameRevision(p, old);
-    else if (p.expectedUpdatedAt !== undefined) invalid('新实例不能指定旧版本');
+    if (old) {
+      sameRevision(p, old);
+      this.checkAccountUse(old.id, '修改');
+    } else if (p.expectedUpdatedAt !== undefined) invalid('新实例不能指定旧版本');
     const config = readConfig(p.config);
     const driver = this.drivers.get(config.driverId);
     if (!driver) invalid('此主机未接入该驱动');
@@ -149,7 +155,7 @@ export class Profiles {
         return saved;
       });
       this.names.set(instance.id, instance.label);
-      return { instance: instanceOf(instance, referenced, !!old && !!this.activeBotAccounts?.().has(old.id), false) };
+      return { instance: instanceOf(instance, referenced, false, false) };
     } catch (error) {
       // 只撤销本次刚刚分配且仍为空的目录，用户提供的路径从不删除。
       if (!old && !config.dataDir) { try { rmdirSync(dir); } catch { /* 保留非空目录 */ } }
@@ -163,8 +169,7 @@ export class Profiles {
     const p = fields(params, ['id', 'expectedUpdatedAt']);
     const instance = this.require(textOf(p, 'id'));
     sameRevision(p, instance);
-    if (this.activeTriggerAccounts?.().has(instance.id)) throw new RpcError('conflict', '请先停用使用这个账号的定时任务或 Webhook，再移除账号。');
-    if (this.activeBotAccounts?.().has(instance.id)) throw new RpcError('conflict', '有机器人正在使用这个账号，请先暂停机器人或为它更换账号。');
+    this.checkAccountUse(instance.id, '移除');
     if (this.referenced(instance.id)) throw new RpcError('conflict', '已有线程使用该实例。为保证历史会话可以恢复，已保留配置。');
     this.db.transaction(() => {
       this.invalidate(instance.id);

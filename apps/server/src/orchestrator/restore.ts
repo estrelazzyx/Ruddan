@@ -4,6 +4,7 @@ import type { Checkpoint as PublicCheckpoint, CommandErrorCode, CommandReceipt, 
 import type { SessionRunner } from '../sessions.ts';
 import type { KernelCommand } from '../validate.ts';
 import type { Checkpoint } from '../workspace/checkpoints.ts';
+import { sharedCheckout } from '../workspace/members.ts';
 import { currentUsage } from '../workspace/usage.ts';
 import { checkoutVersion, restoreIdentity, stamp, verifyTarget } from '../workspace/restore-git.ts';
 import { stopIdle, type ChangeHost as RestoreHost } from './idle-session.ts';
@@ -127,7 +128,7 @@ export class CheckpointRestores {
       return refuse(command, block === 'unbound' ? 'unsupported' : 'conflict', reasons[block]);
     }
     const position = history.at(cp)!;
-    if (thread.workspace === 'root' && command.allowShared !== true) {
+    if ((thread.workspace === 'root' || sharedCheckout(store.db, id)) && command.allowShared !== true) {
       return refuse(command, 'confirmation_required', '回滚会影响共用这个项目目录的所有线程，请明确确认。', { confirm: 'allowShared' });
     }
     if (!checkoutState || !command.expectedVersion || result.restoreVersion !== command.expectedVersion) {

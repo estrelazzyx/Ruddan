@@ -291,7 +291,7 @@ export class Checkpoints {
       return {
         ok: false,
         code: 'shared-worktree',
-        message: '这个线程直接跑在项目目录里，工作树是和其他线程共用的。回滚会连带撤掉别的线程的改动，需要明确确认。',
+        message: '这个目录与其他线程共用。回滚也会撤销其他线程在这里的改动，请明确确认。',
       };
     }
     const target = this.get(threadId, seq);

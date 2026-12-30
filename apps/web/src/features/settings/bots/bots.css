@@ -21,6 +21,21 @@
 .m-bots__connect { background: var(--m-bg-sunken); padding: 14px; border-radius: 10px; gap: 9px; }
 .m-bots__connect ol { margin: 0; padding-inline-start: 20px; line-height: 1.7; }
 .m-bots__connect li + li { margin-top: 5px; }
+.m-bots__quick { line-height: 1.6; }
+.m-bots__quick :is(input,.m-input,.m-btn) { min-width: 0; max-width: 100%; }
+.m-bots__quick > b { padding-top: 5px; font-weight: 580; }
+.m-bots__quick > button { justify-self: start; }
+.m-bots__quick code { display: block; overflow-wrap: anywhere; }
+.m-bots__quick pre, .m-bots__quick > code {
+  margin: 0; background: var(--m-bg); border-radius: 6px; padding: 8px 10px;
+  font: 12px/1.6 var(--m-font-mono); color: var(--m-fg); white-space: pre-wrap; user-select: text;
+}
+.m-bots__quick pre { max-height: 30dvh; overflow: auto; margin-block: 8px; }
+.m-bots__quick summary { color: var(--m-accent); }
+.m-bots__quick [data-receiver-code] { user-select: all; }
+.m-bots__quick [data-receiver-ready] { border-color: var(--m-accent); scroll-margin-block: 0 76px; }
+.m-bots__quick .m-bots__head strong { scroll-margin-block-start: calc(var(--m-outline-offset, 80px) + 10px); }
+.m-bots__entry:has(> [data-receiver-quick]) > :is(.m-bots__connect:not(.m-bots__quick),[data-bot-setup]) { display: none; }
 .m-bots__line { min-height: 34px; }
 .m-bots__line a { color: var(--m-accent); }
 .m-bots__target { scroll-margin-top: var(--m-outline-offset); font-weight: 560; }

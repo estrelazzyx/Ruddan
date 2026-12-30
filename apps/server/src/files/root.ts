@@ -33,8 +33,10 @@ function scope(ctx: AppContext, id: string) {
   if (!project) throw new RpcError('unsupported', '请先打开有项目的对话');
   const root = normalize(thread.cwd);
   if (root === dirname(root) || root !== resolve(root)) unavailable();
+  let ownTree: string | undefined;
   if (thread.workspace === 'worktree') {
     const record = workspace.getWorktree(id);
+    ownTree = record?.id;
     if (!record || record.path !== thread.cwd || record.projectRoot !== project ||
         !record.checkoutKey || checkoutKey(root) !== record.checkoutKey) {
       throw new RpcError('conflict', '对话的工作树已清理或改变');
@@ -56,7 +58,7 @@ function scope(ctx: AppContext, id: string) {
     if (typeof row.cwd === 'string') protect(resolve(row.cwd));
   }
   for (const tree of workspace.listWorktrees()) {
-    if (tree.threadId === id) continue;
+    if (tree.id === ownTree) continue;
     if (within(tree.path, root)) unavailable();
     protect(tree.path);
   }

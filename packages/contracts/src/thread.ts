@@ -139,6 +139,8 @@ export interface ThreadSummary {
   /** 线程的工作目录：项目根，或它自己的工作树。 */
   cwd: string;
   workspace: 'root' | 'worktree';
+  /** 主对话和委派共用一棵工作树，恢复检查点前必须明确确认。 */
+  sharedWorktree?: true;
   branch: string | null;
   status: ThreadStatus;
   /** 进入当前状态的原因，例如 `session-started`、`recovered`、`turn:completed`、`exited:0`。 */

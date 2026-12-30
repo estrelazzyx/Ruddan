@@ -12,6 +12,8 @@ node --test apps/server/test/provider-switch.test.ts apps/server/src/handoff/*.t
 node --test apps/server/test/model-effort.test.ts apps/server/test/verification-live.test.ts packages/review-core/src/evidence.test.ts
 npm run build:web
 node --test evals/providers/profile-browser.mjs
+node --test evals/providers/agent-journey.mjs apps/server/test/im-accounts.test.ts
+node --test --test-concurrency=1 evals/providers/delegation-workspace.mjs apps/server/test/delegation-workspace.test.ts
 node --test evals/providers/restore-browser.mjs
 node --test evals/providers/switch-browser.mjs
 node --test evals/providers/model-browser.mjs
@@ -22,6 +24,10 @@ node --test evals/providers/background-browser.mjs
 node --test --test-concurrency=1 evals/providers/work-browser.mjs evals/providers/settings-browser.mjs evals/providers/bots-browser.mjs
 node --test --test-concurrency=1 apps/server/test/work-mode.test.ts apps/server/test/delegation-live.test.ts apps/server/test/im-live.test.ts
 ```
+
+账号与机器人联测在两个本机窗口从头创建个人实例和机器人，检查旧编辑页冲突、所选账号名称、实际启动目录与模型强度、重复派活和审批、暂停后改名与再次启用。平台使用注入的模拟出口，回调只到临时回环服务。可设置 `MARINA_JOURNEY_IMAGES` 保留截图。
+
+委派目录联测在临时 Git 项目中给主对话工作树和项目根写入不同内容。1280 像素下逐一选择共用主对话工作树、项目根和独立工作树，从收到任务的模拟智能体读取目录及文件。320 像素下打开安装确认后更换命令，旧确认应失效，核准新命令后手动继续原尝试。服务端另验重启、停止、重复提交、配对权限、共用目录回滚和清理。截图同样使用 `MARINA_JOURNEY_IMAGES`。
 
 浏览器测试建立临时主机和空白浏览器目录，程序由测试夹具提供。第一项覆盖默认程序未发现、已有两个实例、从 375 像素页面选择身份并把首条消息送达。第二项覆盖桌面创建、查看本机登录命令、自检、手机排队、取消和再次发送。程序接收的工作目录、身份、消息交付状态及发件箱都要与界面一致。手机尺寸由桌面 Chrome 模拟。
 

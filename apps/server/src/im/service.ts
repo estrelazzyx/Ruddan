@@ -7,6 +7,7 @@ import { pendingCheckpoint } from '../orchestrator/turn-checkpoint.ts';
 import { agentSpec } from '../managed.ts';
 import type { Orchestrator } from '../orchestrator/index.ts';
 import { ReceiverClient } from './relay/client.ts';
+import { setupReceiver } from './relay/setup.ts';
 import { OfflineReview } from './relay/review.ts';
 import { MAX_WAITING, commandOf, eventKeys, validRun, type Delivery } from './relay/protocol.ts';
 import { Bindings, revision, type Rule } from './bindings.ts';
@@ -39,6 +40,8 @@ export class ChatBots {
   readonly outbox: BotOutbox;
   private readonly core: Orchestrator;
   private readonly receiver:ReceiverClient;
+  private readonly checking=new AbortController();
+  private readonly request:typeof fetch;
   readonly offline:OfflineReview;
   private readonly unsubscribe;
   private readonly observing = new Set<string>();
@@ -50,6 +53,7 @@ export class ChatBots {
 
   constructor(core: Orchestrator, dataDir: string, request: typeof fetch) {
     this.core=core;
+    this.request=request;
     this.repo=new Bindings(core,dataDir);
     this.outbox=new BotOutbox(this.repo, request);
     this.offline=new OfflineReview(this.repo);
@@ -88,6 +92,7 @@ export class ChatBots {
 
   async close() {
     this.closed = true;
+    this.checking.abort();
     this.unsubscribe();
     this.offline.close();
     await Promise.allSettled([this.receiver.close(),this.outbox.close(),...this.inFlight.values()]);
@@ -120,6 +125,10 @@ export class ChatBots {
 
   resolveOffline(raw:unknown) {
     if (this.offline.resolve(raw)) this.wake();
+  }
+
+  setupReceiver(raw:unknown) {
+    return setupReceiver(this.repo,this.request,raw,this.checking.signal,params=>this.save(params));
   }
 
   receive(id: string, request: CallbackRequest): PlatformReply {

@@ -39,6 +39,8 @@ jobs:
       - name: Test mobile onboarding, inbox replies and reconnect
         run: |
           node --test evals/providers/profile-browser.mjs
+          node --test evals/providers/agent-journey.mjs
+          node --test evals/providers/delegation-workspace.mjs
           node --test evals/providers/restore-browser.mjs
           node --test evals/providers/switch-browser.mjs
           node --test evals/providers/model-browser.mjs
@@ -58,6 +60,7 @@ jobs:
           node tests/e2e/mobile-more-navigation.mjs
           node tests/e2e/mobile-system-back.mjs
           node tests/e2e/thread-delegation.mjs
+          node tests/e2e/related-requests.mjs
           node tests/e2e/thread-race.mjs
           node tests/e2e/chat-workspace.mjs
           node tests/e2e/message-find.mjs

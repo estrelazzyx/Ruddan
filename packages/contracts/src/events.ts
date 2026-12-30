@@ -99,7 +99,8 @@ export type ThreadEventPayload =
       | { origin: 'im' | 'webhook'; triggerId: string; external: true }
       | { origin: 'schedule'; triggerId: string; external: false };
       /** 同一子任务一次尝试的更新归到一条进度，缺少起始事件时仍保留 message。 */
-      taskProgress?: { taskId: string; taskNumber?: number; attemptId: string; state: DelegationState; attempt: number };
+      taskProgress?: { taskId: string; taskNumber?: number; attemptId: string; state: DelegationState; attempt: number;
+        waitingForCheckpoint?: true; waitingForInstall?: true };
       completedTask?: { taskId: string; attemptId: string } }
   | { type: 'usage.limits'; primary: UsageWindow | null; secondary: UsageWindow | null }
   | { type: 'usage'; model?: string | null; cachedTokens?: number; cacheWriteTokens?: number; cacheWrite1hTokens?: number; inputTokens: number; outputTokens: number; contextUsedPct: number | null }

@@ -112,4 +112,12 @@ export const WORKSPACE_SCHEMA: readonly string[] = [
   -- 备份时被忽略的本地路径可能在切换 .gitignore 后重新可见。只记录路径摘要，避免在撤回时删除它们。
   ALTER TABLE checkpoints ADD COLUMN ignored_paths TEXT;
   `,
+  `
+  -- 共享同一工作树的委派只保存成员身份。登记、安装、用量与清理仍归最初创建者。
+  CREATE TABLE worktree_members (
+    thread_id TEXT PRIMARY KEY REFERENCES threads(id),
+    worktree_id TEXT NOT NULL REFERENCES worktrees(id)
+  );
+  CREATE INDEX members_by_worktree ON worktree_members(worktree_id);
+  `,
 ];

@@ -199,7 +199,9 @@ export function Transcript(props: TranscriptProps): JSX.Element {
                 // 完成后只保留通知中的结果入口。运行中的后台占位也可能在等审批或等待核实。
                 const progress = target && block.outcome !== 'ended';
                 const state = block.progress && block.outcome !== 'unconfirmed'
-                  ? childStates[block.progress.state]?.[en ? 1 : 0] : undefined;
+                  ? block.progress.waitingForCheckpoint ? (en ? 'Save pending' : '待补存')
+                    : block.progress.waitingForInstall ? (en ? 'Setup pending' : '待启动')
+                    : childStates[block.progress.state]?.[en ? 1 : 0] : undefined;
                 return <div className="m-task-status" data-background={block.outcome} key={block.seq}>
                   {target ? <span className="m-child-progress" data-child-progress="">
                     <Icon name="subtask" size={16} />

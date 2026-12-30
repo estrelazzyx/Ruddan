@@ -42,12 +42,16 @@ function content(context: CommandContext, index: number, max: number) {
 
 function describe(context: CommandContext, row: DelegationTask) {
   const current = row.attempts.at(-1);
-  const state = row.waitingForCheckpoint ? '待补存' : labels[row.state];
+  const state = row.waitingForInstall ? (row.installReady ? '待继续' : '待安装') : row.waitingForCheckpoint ? '待补存' : labels[row.state];
   context.sink.out(state + ' · ' + line(row.title) + ' · ' + row.taskId);
-  context.sink.out('  ' + [row.driverId, row.model, row.effort && '推理强度 ' + row.effort, row.worktree === 'new' ? '独立工作树' : '共用目录'].filter(Boolean).map(s => line(s!)).join(' · '));
+  context.sink.out('  ' + [row.driverId, row.model, row.effort && '推理强度 ' + row.effort, row.worktree === 'new' ? '独立工作树' : row.worktree === 'parent' ? '主对话目录' : '项目根目录'].filter(Boolean).map(s => line(s!)).join(' · '));
   if (current) context.sink.out('  第 ' + current.n + ' 次尝试 ' + current.id);
   if (row.childThreadId) context.sink.out('  子对话 ' + row.childThreadId);
   if (row.reason) context.sink.out('  ' + line(row.reason));
+  if (row.waitingForInstall && row.childThreadId && current) {
+    context.sink.out('  ruddan workspace install-info ' + row.childThreadId);
+    context.sink.out((row.installReady ? '  继续任务  ' : '  核准后继续  ') + 'ruddan delegate retry ' + row.parentThreadId + ' ' + row.taskId + ' --attempt ' + current.n);
+  }
   if (row.waitingForCheckpoint && row.childThreadId) context.sink.out('  ruddan checkpoint list ' + row.childThreadId);
   if (row.result) context.sink.out('  结果摘录 ' + line(row.result));
 }
@@ -89,7 +93,7 @@ const create: Leaf = {
   path: ['delegate', 'create'],
   spec: {
     summary: '在当前环境委派一项受监督的任务。',
-    usage: 'delegate create <线程> <任务说明> --agent 智能体 [--model 模型] [--effort 强度] [--worktree root|new]',
+    usage: 'delegate create <线程> <任务说明> --agent 智能体 [--model 模型] [--effort 强度] [--worktree parent|root|new]',
     positionals: [thread, { name: '任务说明', required: true }],
     flags: {
       agent: { kind: 'string', value: '智能体', help: '主机已配置的智能体标识，例如 codex' },
@@ -97,17 +101,19 @@ const create: Leaf = {
       effort: { kind: 'string', value: '强度', help: '指定模型支持的推理强度，例如 high。省略时使用程序默认，重试沿用原值' },
       instance: { kind: 'string', value: '账号', help: '使用该智能体已配置的账号标识' },
       title: { kind: 'string', value: '标题', help: '看板和任务列表里的标题' },
-      worktree: { kind: 'string', value: '位置', help: 'root 使用共用目录，new 新建独立 Git 工作树' },
+      worktree: { kind: 'string', value: '位置', help: 'parent 使用主对话目录，root 使用项目根，new 新建独立 Git 工作树' },
       'idempotency-key': key,
     },
-    detail: ['默认共用项目目录。回执表示请求的处理结果，使用 delegate list 查看实际进展。'],
+    detail: ['默认使用主对话目录，包含在该目录内未提交的文件。回执表示请求的处理结果，使用 delegate list 查看实际进展。'],
   },
   run(context) {
     const driverId = required(context, 'agent');
     const prompt = content(context, 1, 60_000);
     const args = context.args;
-    const worktree = text(args, 'worktree') ?? 'root';
-    if (worktree !== 'root' && worktree !== 'new') throw usageError('--worktree 只接受 root 或 new', context.command);
+    const worktree = text(args, 'worktree');
+    if (worktree !== undefined && worktree !== 'parent' && worktree !== 'root' && worktree !== 'new') {
+      throw usageError('--worktree 只接受 parent、root 或 new', context.command);
+    }
     const id = commandId(context);
     return withThread(context, { command: read, commandId: id }, async (caller, threadId) => {
       const result = await call(caller, 'delegation.create', {
@@ -162,7 +168,7 @@ const message: Leaf = {
 type Action = DelegationControl['action'];
 const options = [
   ['stop', 'stop', '请求停止指定尝试及其子任务。'],
-  ['retry', 'retry', '为失败或已复位的任务启动一次新尝试。'],
+  ['retry', 'retry', '继续已核准安装的任务，或为失败和已复位的任务启动一次新尝试。'],
   ['reset', 'reset', '人工解除连续启动失败的熔断，保持待启动。'],
   ['confirm-running', 'confirmRunning', '人工核实状态未知的任务仍在运行。'],
   ['confirm-stopped', 'confirmStopped', '根据已核实的退出码确认任务已停止。'],

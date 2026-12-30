@@ -10,7 +10,7 @@ function local(ctx:AppContext, conn:Connection) {
   return ctx.bots;
 }
 type Handlers = {
-  [K in keyof ImMethods]:(ctx:AppContext, conn:Connection, params:unknown)=>ImMethods[K]['result'];
+  [K in keyof ImMethods]:(ctx:AppContext, conn:Connection, params:unknown)=>ImMethods[K]['result']|Promise<ImMethods[K]['result']>;
 };
 export const botHandlers: Handlers = {
   'im.list':(ctx,conn)=>{
@@ -21,6 +21,7 @@ export const botHandlers: Handlers = {
   'im.remove':(ctx,conn,raw)=>{ local(ctx,conn).remove(raw); return {}; },
   'im.inspectOffline':(ctx,conn,raw)=>local(ctx,conn).offline.inspect(raw),
   'im.resolveOffline':(ctx,conn,raw)=>{ local(ctx,conn).resolveOffline(raw); return {}; },
+  'im.setupReceiver':(ctx,conn,raw)=>local(ctx,conn).setupReceiver(raw),
   'im.retry':(ctx,conn,raw)=>{
     local(ctx,conn).outbox.retry(revision(raw),textOf(recordOf(raw),'deliveryId'));
     return {};

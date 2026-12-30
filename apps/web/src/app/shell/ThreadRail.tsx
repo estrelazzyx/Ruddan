@@ -17,6 +17,7 @@ import { useSidebar } from '../../features/settings/sidebar/useSidebar.ts';
 import './ThreadRail.css';
 
 function stateLabel(item: ThreadSummary, en: boolean) {
+  if (item.statusReason === 'checkpoint-failed') return en ? 'Save pending' : '待补存';
   if (item.status === 'failed') return en ? 'Failed' : '失败';
   if (item.openInboxCount) return en ? 'Needs you' : '待处理';
   if (item.status === 'waiting') return en ? 'Waiting' : '等待中';

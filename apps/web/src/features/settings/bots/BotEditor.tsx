@@ -49,9 +49,10 @@ export function fields(b:ImBinding): ImRule {
   return { name,platform,environmentId,projectId,driverId,providerInstanceId,model,effort,chatIds,senderIds,approverIds,approvalCards,privacy,locale,enabled };
 }
 
-export function BotEditor({info,original,busy,save,cancel,receivers}:{
+export function BotEditor({info,original,busy,save,cancel,receivers,guided}:{
   receivers: boolean;
-  info:ImListing; original?:ImBinding; busy:boolean; save:(value:Save)=>void; cancel:()=>void;
+  guided: boolean;
+  info:ImListing; original?:ImBinding; busy:boolean; save:(value:Save,openWizard:boolean)=>void; cancel:()=>void;
 }) {
   const en = useLocale()==='en';
   const hosts = useTransportCall('project.list',{},[]);
@@ -77,6 +78,9 @@ export function BotEditor({info,original,busy,save,cancel,receivers}:{
   const [replace,setReplace] = useState(!original?.credentialsReady);
   const [cards,setCards] = useState(original?.approvalCards !== false);
   const [route, setRoute] = useState(() => newRoute(original?.relay));
+  const [pairAfterSave,pair]=useState(false);
+  const firstSetup=receivers && guided && !original;
+  const connectNext=firstSetup && pairAfterSave && enabled;
   const [credentials,setCredentials] = useState<Record<string,string>>({});
   const [agent,setAgent] = useState<ModelChoice|null>(original?{
     driverId:original.driverId, instanceId:original.providerInstanceId??null, model:original.model??null, effort:original.effort,
@@ -109,7 +113,7 @@ export function BotEditor({info,original,busy,save,cancel,receivers}:{
       chatIds:split(chat),senderIds:split(senders),approverIds:split(approvers),privacy,enabled,locale,
       approvalCards:supportsCards ? cards : undefined,
     },credentials:replace?credentials:undefined,edit:original?rev(original):undefined,
-      relay:receivers ? relayChange(route, original?.relay) : undefined });
+      relay:receivers ? relayChange(route, original?.relay) : undefined },connectNext);
   }
   const reset = () => setId(newClientId());
   return <form className="m-bots__editor" data-bot-step={step} onSubmit={submit} onChange={reset}>
@@ -145,10 +149,20 @@ export function BotEditor({info,original,busy,save,cancel,receivers}:{
             {en ? 'Replacing credentials without all card fields removes the saved template.' : '更换凭据时若不填卡片资料，原模板配置也会移除。'}
           </p>}
         </>}
-        {receivers && <ReceiverSettings bindingId={original?.id} saved={original?.relay} value={route} change={setRoute}/>}
+        {firstSetup ? <div className="m-bots__options">
+          <label className="m-bots__check">
+            <input type="checkbox" data-bot-guided="" checked={pairAfterSave} onChange={e=>pair(e.target.checked)} />
+            {en?'Receive tasks while offline':'本机离线时也接收任务'}
+          </label>
+          <p className="m-form__hint">{en?'After saving, connect your always-on receiver. No token needed here.':
+            '保存后可连接自己管理的常在线设备。此处不用填写令牌。'}</p>
+        </div> : receivers && <ReceiverSettings bindingId={original?.id} saved={original?.relay} value={route} change={setRoute}/>}
         <p className="m-form__hint">{en?'After saving, use the callback path in the platform’s bot settings.':'保存后会生成回调路径，用于在平台后台配置消息接收。'}</p>
       </> : <>
         <p className="m-bots__target">{title} → {info.name}</p>
+        {firstSetup && pairAfterSave && <p data-bot-guided-summary="" className="m-form__hint">{enabled
+          ? (en?'After saving, check the receiver before switching.':'保存后进入收件机向导，确认切换才会启用代收。')
+          : (en?'Once enabled, connect the receiver in Connection & activity.':'启用后可在「接入与记录」连接收件机。')}</p>}
         {route.mode !== 'direct' && <p className="m-form__hint" data-bot-receiver-summary="">
           {en ? 'Offline tasks require your confirmation' : '离线任务需本机确认'} · <bdi dir="ltr">{route.url}</bdi>
         </p>}
@@ -202,7 +216,8 @@ export function BotEditor({info,original,busy,save,cancel,receivers}:{
     </fieldset>
     <div className="m-bots__buttons">
       {step===1 && <Button type="button" disabled={busy} onClick={()=>setStep(0)}>{en?'Back':'上一步'}</Button>}
-      <Button type="submit" variant="primary" disabled={blocked} loading={busy}>{step===0?(en?'Next':'下一步'):(en?'Save bot':'保存机器人')}</Button>
+      <Button type="submit" variant="primary" disabled={blocked} loading={busy}>{step===0?(en?'Next':'下一步'):
+        connectNext?(en?'Save and set up receiver':'保存并配置收件机'):(en?'Save bot':'保存机器人')}</Button>
     </div>
   </form>;
 }

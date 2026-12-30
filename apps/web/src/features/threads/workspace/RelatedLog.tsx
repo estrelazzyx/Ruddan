@@ -9,24 +9,37 @@ import { appendExcerpt } from '../delegation/excerpts.ts';
 import { buildBlocks } from '../detail/blocks.ts';
 import { composerDraft } from '../detail/composer-drafts.ts';
 import { MessageBody } from '../detail/MessageBody.tsx';
+import { CheckpointRecovery } from '../detail/CheckpointRecovery.tsx';
+import { PanelRequests, type PanelRecipient } from './PanelRequests.tsx';
 import './RelatedLog.css';
 
 type Chat = { id: string; environmentId: string };
-type Props = { id: string; source: Chat; label: string; quote?: 'side' | 'child' };
+type Props = { id: string; source: Chat; label: string; quote?: 'side' | 'child';
+  retrySave?: { blocked: boolean; reload: () => void };
+};
 
 /** 主对话的订阅和列表不动，切换子对话只替换这个实例。 */
 export function RelatedLog(props: Props) {
   const transport = useTransport();
-  const { data, error, reload } = useTransportCall('thread.get', { threadId: props.id }, [props.id]);
+  const { data, error, reload } = useTransportCall('thread.get', { threadId: props.id }, [props.id, !!props.retrySave]);
   const en = useLocale() === 'en';
   if (error) return <button className="m-action-link" type="button" onClick={reload}>
     {en ? 'Could not open messages. Retry' : '读取消息失败，重试'}</button>;
   if (!data) return <small role="status">{en ? 'Loading messages…' : '加载消息中…'}</small>;
   if (data.thread.environmentId !== props.source.environmentId || data.thread.id !== props.id) return null;
-  return <LiveLog {...props} key={JSON.stringify([transport.session?.id, props.id])} seq={data.thread.lastSeq} />;
+  const { thread } = data;
+  const kind = thread.delegatedFrom === props.source.id ? 'child' : thread.sideOf === props.source.id ? 'side' : null;
+  const peer: PanelRecipient | undefined = kind ? { kind, sourceId: props.source.id, environmentId: thread.environmentId,
+    taskNumber: thread.taskNumber } : undefined;
+  const save = kind === 'child' && !thread.isArchived && thread.statusReason === 'checkpoint-failed' &&
+    transport.supports('checkpoint.list') && transport.supports('checkpoint.retry') ? props.retrySave : undefined;
+  return <>
+    {save && <CheckpointRecovery key={thread.id} thread={thread} blocked={save.blocked} onSaved={save.reload}/>}
+    <LiveLog {...props} peer={peer} key={JSON.stringify([transport.session?.id, props.id])} seq={thread.lastSeq} />
+  </>;
 }
 
-function LiveLog({ id, source, label, quote, seq }: Props & { seq: number }) {
+function LiveLog({ id, source, label, quote, seq, peer }: Props & { seq: number; peer?: PanelRecipient }) {
   const en = useLocale() === 'en';
   const feed = useThreadFeed(id, seq);
   const viewport = useRef<HTMLDivElement>(null);
@@ -85,9 +98,12 @@ function LiveLog({ id, source, label, quote, seq }: Props & { seq: number }) {
           <MessageBody text={b.text} at={b.at} />
         </div>
         : b.kind === 'tool' ? <details key={b.seq}><summary>{b.name}</summary><p dir="auto">{b.summary}</p></details>
-        : b.kind === 'notice' ? <p className="m-related__error" key={b.seq}>{b.message}</p>
+        : b.kind === 'notice' ? ((b.message?.length ?? 0) > 180
+          ? <details key={b.seq} className="m-related__error"><summary>{en ? 'Error details' : '查看错误详情'}</summary><p dir="auto">{b.message}</p></details>
+          : <p className="m-related__error" key={b.seq}>{b.message}</p>)
         : <small key={b.seq}>{b.kind === 'permission' ? (en ? 'Approval requested' : '发起审批') : (en ? 'Question asked' : '发起提问')}</small>)}
     </div>
+    {peer && <PanelRequests threadId={id} peer={peer} events={feed.events} live={feed.sync === 'live'}/>}
     {(!pinned || !!rows.length || feed.hasMore || feed.sync !== 'live') && <div className="m-related__tools">
       {!finder && <button type="button" data-related-find="" className="m-action-link" onClick={event => findMessages(event.currentTarget)}>
         {en ? 'Find' : '查找'}</button>}

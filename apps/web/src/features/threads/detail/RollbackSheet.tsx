@@ -14,7 +14,7 @@ const help = defineMessages({
     unbound: '未记录对应的对话位置，只能查看。',
     workspace: '请检查项目目录、Git 操作和工作树状态。',
     busy: '请等待当前任务结束，并关闭正在使用该目录的终端。',
-    shared: '我确认恢复整个项目目录，包括其他线程在此目录的改动。',
+    shared: '我确认恢复整个共用目录，包括其他对话在此目录的改动。',
     confirm: '将从「{label}」另开会话继续。原对话保留在记录里，后续回合不会传给新会话。',
     files: '工作区和暂存区会被替换。恢复前会另存一份备份，当前分支的提交不变。',
     start: '恢复文件并续接', working: '正在核对对话和文件…', done: '已恢复文件，下一条消息将从所选回合继续。',
@@ -29,7 +29,7 @@ const help = defineMessages({
     unbound: 'No matching conversation position was recorded. View only.',
     workspace: 'Check the project directory, Git operations and working tree.',
     busy: 'Wait for running tasks to finish and close terminals using this directory.',
-    shared: 'I understand this restores the entire project directory, including changes made by other threads.',
+    shared: 'I understand this restores the entire shared directory, including changes made by other threads.',
     confirm: 'Continue in a new session from “{label}”. The original history is kept. Later turns will be excluded from the new session.',
     files: 'This replaces the working tree and staging area. Ruddan will back up both first. Branch commits stay unchanged.',
     start: 'Restore files and conversation', working: 'Checking conversation and files…', done: 'Files restored. Your next message will continue from the selected turn.',
@@ -59,7 +59,7 @@ export default function RollbackSheet({ thread, narrow, onClose, reload }: {
   const live = transport.kind === 'live';
   const supported = thread.provider.capabilities.supportsRollback && transport.supports('checkpoint.revert');
   const list = [...(checkpoints.data?.checkpoints ?? [])].reverse();
-  const needsShared = live && thread.workspace === 'root';
+  const needsShared = live && (thread.workspace === 'root' || !!thread.sharedWorktree);
   const label = (cp: Checkpoint) => {
     const backup = /^rollback-backup:(\d+)$/.exec(cp.label);
     if (backup) return t(help, 'backup', { id: backup[1]! });

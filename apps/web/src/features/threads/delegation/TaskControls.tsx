@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Button, Input } from '@marina/ui';
+import { useTransport } from '../../../app/transport.tsx';
 import { useLocale } from '../../../lib/i18n/index.ts';
-import type { DelegationControl, DelegationTask } from '../../../lib/transport.ts';
+import { WorkspaceInstall, installationAllowsSend } from '../detail/WorkspaceInstall.tsx';
+import type { DelegationControl, DelegationTask, WorktreeInstallation } from '../../../lib/transport.ts';
 import { actions, exitCode } from './tasks.ts';
 import { useTaskCommand, type Context } from './useTaskCommand.ts';
 
@@ -15,12 +17,19 @@ export function TaskControls({ task, context, onRetry }: {
   task: DelegationTask; context: Context; onRetry: () => void;
 }) {
   const en = useLocale() === 'en';
+  const client = useTransport();
+  const [install, setInstall] = useState<WorktreeInstallation | null>(null);
   const attempt = task.attempts.at(-1);
   const [review, select] = useState<{ action: Action; id: string } | null>(null);
   const [exit, setExit] = useState('');
   const command = useTaskCommand(context, 'control.' + task.taskId);
   if (!attempt) return null;
   const choices = actions(task.state, !!task.childThreadId).filter(action => action !== 'retry' || context.canCreate);
+  const gate = task.waitingForInstall && task.childThreadId;
+  const local = !!gate && !client.session && client.supports('workspace.installInfo');
+  if (gate && context.canResume && (local ? install?.threadId === gate && installationAllowsSend(install) : task.installReady)) {
+    choices.unshift('retry');
+  }
   if (!choices.length) return null;
   const reviewing = review?.id === attempt.id && choices.includes(review.action) ? review.action : null;
   const code = exitCode(exit);
@@ -35,6 +44,8 @@ export function TaskControls({ task, context, onRetry }: {
     }
   };
   return <div className="m-task-controls">
+    {local && gate && !reviewing &&
+      <WorkspaceInstall key={gate} taskThreadId={gate} revision={task.updatedAt} onChange={setInstall} />}
     {task.state === 'unknown' && <p className="m-task-warning">
       {en ? 'No confirmed exit. Verify the process on the host before updating this attempt.'
         : '还没有可靠的退出记录。请先在主机上核实进程，再更新这次尝试。'}
@@ -48,7 +59,7 @@ export function TaskControls({ task, context, onRetry }: {
         onClick={() => {
           if (action === 'retry' || action === 'reset') void submit(action);
           else { select({ action, id: attempt.id }); setExit(''); }
-        }}>{labels[action][en ? 1 : 0]}</Button>)}</div> :
+        }}>{gate && action === 'retry' ? (en ? 'Continue task' : '继续任务') : labels[action][en ? 1 : 0]}</Button>)}</div> :
       <div className="m-task-review">
         {reviewing === 'stop' ? <p>{en ? 'Stop this task and all its subtasks?' : '停止此任务和它的所有子任务？'}</p>
           : reviewing === 'confirmRunning' ? <p>{en ? 'Have you verified that this attempt is still running?' : '已在主机上核实本次尝试仍在运行？'}</p>

@@ -33,6 +33,7 @@ import type { SessionRunner } from '../sessions.ts';
 import type { EffectCompletion, InboxItem, Store } from '../store.ts';
 import { Threads } from '../threads/index.ts';
 import type { ThreadActivity } from '../threads/idle.ts';
+import { registerMember, type SharedTree } from '../workspace/members.ts';
 import { Workspace } from '../workspace/index.ts';
 import { OutputBuffer } from '../output.ts';
 import { effortMismatch, validateCommand } from '../validate.ts';
@@ -177,6 +178,8 @@ export class Orchestrator implements Core {
     createSignal?: AbortSignal;
     /** 仅限本机竞速调度。RPC 不接受自定义工作树起点。 */
     raceBase?: { ref: string; commit: string };
+    /** 只允许委派调度器引用其已登记的父工作树，不接受外部路径。 */
+    sharedTree?: SharedTree;
     /** 仅限主机内部，待程序和项目准备完成后复核前一步的有效证据。 */
     beforeCreateCommit?: () => Promise<void>;
     /** 仅供本机已认证的连接器提供，RPC 参数不能指定。 */
@@ -251,7 +254,7 @@ export class Orchestrator implements Core {
         );
       }
       try {
-        prepared = await prepareCreate(this, command, launch, context.raceBase);
+        prepared = await prepareCreate(this, command, launch, context.raceBase, context.sharedTree);
       } catch (error) {
         if (error instanceof PrepareReject) return this.reject(command, error.code, error.message, error.data);
         throw error;
@@ -281,7 +284,10 @@ export class Orchestrator implements Core {
         holder.sink = sink;
         const result = applyCommand(this, tx, command, launch, prepared, sink, undefined, context.approvalActor);
         if (result.ok) {
-          if (result.threadId && command.type === 'thread.create') context.bindNewThread?.(result.threadId, sink);
+          if (result.threadId && command.type === 'thread.create') {
+            if (context.sharedTree) registerMember(this, result.threadId, context.sharedTree);
+            context.bindNewThread?.(result.threadId, sink);
+          }
           tx.putReceipt(command.commandId, result);
         }
         return result;

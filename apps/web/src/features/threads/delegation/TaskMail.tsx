@@ -19,7 +19,7 @@ export function TaskMail({ task, context, messages, writable, recipient }: {
   const key = 'mail.' + task.taskId + '.' + (attemptId ?? '');
   const [text, setText] = useVisitState(key, '', 'tasks.' + context.threadId, 'thread');
   const command = useTaskCommand(context, key, 'thread');
-  const editable = writable && !!task.childThreadId && canMessage(task.state) &&
+  const editable = writable && !task.waitingForInstall && !!task.childThreadId && canMessage(task.state) &&
     !(task.parentThreadId === context.threadId && task.waitingForCheckpoint);
   if (!messages.length && !editable) return null;
   const toChild = task.parentThreadId === context.threadId;

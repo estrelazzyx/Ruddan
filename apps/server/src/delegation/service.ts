@@ -9,7 +9,9 @@ import { agentSpec, requireLiveThread, threadBlock } from '../managed.ts';
 import type { Orchestrator } from '../orchestrator/index.ts';
 import { cancelFollowUps } from '../orchestrator/commands.ts';
 import type { KernelCommand } from '../validate.ts';
-import { holding, latest, ledgerFor, TaskJournal, view, type RecordTask } from './journal.ts';
+import { requireSharedTree } from '../workspace/members.ts';
+import { inspectInstallation } from '../workspace/installation.ts';
+import { awaitingInstall, holding, latest, ledgerFor, TaskJournal, view, type RecordTask } from './journal.ts';
 import { observeTask, recoverTask } from './observe.ts';
 import { deliver, receipt, recoverMail } from './mail.ts';
 import { LinkedTasks, linkedTaskId } from './links.ts';
@@ -29,6 +31,13 @@ function taskChild(core: Orchestrator, id: string, input: DelegateTaskInput) {
     throw new RpcError('conflict', '子对话的模型或推理强度已改变。请核对后新建委派。');
   }
   return child;
+}
+
+function needsApproval(core: Orchestrator, child: ThreadSummary) {
+  if (child.workspace !== 'worktree' || core.modules.workspace.isReady(child.id)) return false;
+  const install = inspectInstallation(core, child.id);
+  if (install.state === 'unavailable') throw new RpcError('conflict', '请先核对项目配置和工作树。');
+  return install.state === 'pending-approval';
 }
 
 export class Delegations {
@@ -121,6 +130,9 @@ export class Delegations {
     if (owner.source === 'delegation' &&
         ['thread.send','thread.retry','thread.steer','thread.switchProvider','checkpoint.revert'].includes(command.type)) {
       const row = this.journal.byId(String(owner.owner));
+      if (awaitingInstall(row.task)) {
+        return { code: 'conflict', message: '请先在本机核准安装，再从主对话继续任务。' };
+      }
       if (row.child !== id || !['running','waiting','completed'].includes(row.task.state) &&
           !(row.task.state === 'starting' && command.commandId === 'rd-task-send-' + latest(row).id)) {
         return { code: 'conflict', message: '请先在父对话中核实或重试这次委派。' };
@@ -132,13 +144,30 @@ export class Delegations {
     return null;
   }
 
+  private listTask(row: RecordTask, canCreate: boolean) {
+    const item = view(row);
+    if (!canCreate || !item.waitingForInstall || !row.child) return item;
+    // 配对控制端仅能看到能否继续。命令内容和批准操作留在本机。
+    try {
+      const info = inspectInstallation(this.core, row.child);
+      if (info.state === 'not-needed' || info.state === 'done' ||
+          (info.approved && (info.state === 'pending' || info.state === 'failed'))) {
+        item.installReady = true;
+        item.reason = null;
+      }
+    } catch (error) {
+      if (!(error instanceof RpcError)) throw error;
+    }
+    return item;
+  }
+
   list(id: string, canCreate = false): DelegationListing {
     if (!this.core.store.getThread(id)) throw new RpcError('not_found', '未找到对话。');
     for (const row of this.journal.children(id)) if (row.child && holding(row.task)) this.sync(row.child);
     this.sync(id);
     const parent = this.journal.byChild(id);
     return {
-      parent: parent ? view(parent) : null, tasks: this.journal.children(id).map(view), messages: this.journal.mail(id),
+      parent: parent ? view(parent) : null, tasks: this.journal.children(id).map(row => this.listTask(row, canCreate)), messages: this.journal.mail(id),
       ...(canCreate && this.links.eligible(id) ? { links: this.links.list(id) } : {}),
       ...(canCreate ? {createBlocked: this.blocked(this.core.store.getThread(id)!)} : {}),
     };
@@ -152,17 +181,17 @@ export class Delegations {
     let upstream = this.journal.byChild(parent.id);
     for (let depth = 1; upstream; depth++) {
       if (depth >= MAX_DEPTH) return 'depth';
-      if (!['running','waiting','completed'].includes(upstream.task.state)) return 'ancestor';
+      if (awaitingInstall(upstream.task) || !['running','waiting','completed'].includes(upstream.task.state)) return 'ancestor';
       upstream = this.journal.byChild(upstream.input.threadId);
     }
     return this.hasRoom(1) ? null : 'capacity';
   }
 
-  private validateParent(id: string) {
+  private validateParent(id: string, reserved = false) {
     const parent = this.core.store.getThread(id);
     if (!parent) throw new RpcError('not_found', '未找到对话。');
     const block = this.blocked(parent);
-    if (!block) return parent;
+    if (!block || (reserved && block === 'capacity')) return parent;
     const reasons: Record<DelegateBlock,string> = {
       archived:'对话已归档。', workspace:'工作树已清理。',
       trigger:'定时或 Webhook 任务不能再委派。',
@@ -185,6 +214,9 @@ export class Delegations {
   private prepareTask(input: DelegateTaskInput): RecordTask {
     const parent = this.validateParent(input.threadId);
     if (input.linked) this.links.assertProject(parent.id, input.linked.projectId);
+    if (input.worktree === 'parent' && input.linked) throw new RpcError('invalid_params', '跨环境请明确选择目标项目根或新工作树。');
+    const sharedTreeId = input.worktree === 'parent' && parent.workspace === 'worktree'
+      ? requireSharedTree(this.core, parent).id : undefined;
     agentSpec(this.core, input);
     if (input.worktree === 'new' && !parent.projectId) throw new RpcError('invalid_params', '独立工作树需要父对话关联 Git 项目。');
     const plan = planDelegation({
@@ -200,7 +232,7 @@ export class Delegations {
     }
     const task = ledger.create({ id, title: plan.title, parentTaskId: plan.parentTaskId });
     return {
-      task, input, child: null, result: null, created: this.core.now(), updated: this.core.now(), cursor: 0, first: 0, workers: [],
+      task, input, sharedTreeId, child: null, result: null, created: this.core.now(), updated: this.core.now(), cursor: 0, first: 0, workers: [],
     };
   }
 
@@ -227,7 +259,8 @@ export class Delegations {
 
   private reserveStart(row: RecordTask, action: DelegateTaskInput | DelegationControl, sink: import('../orchestrator/core.ts').Sink) {
     const ledger = ledgerFor(row, this.core.now());
-    ledger.requestStart(row.task.id);
+    if (awaitingInstall(row.task)) ledger.resumeStart(row.task.id);
+    else ledger.requestStart(row.task.id);
     row.result = null;
     delete row.saving;
     this.journal.remember(action.commandId, action, row.task.id);
@@ -256,14 +289,16 @@ export class Delegations {
       const input = row.input;
       const parent = requireLiveThread(core, input.threadId);
       if (input.linked) this.links.assertProject(input.threadId, input.linked.projectId);
+      if (row.sharedTreeId) requireSharedTree(core, parent, row.sharedTreeId);
       const agent = agentSpec(core, input);
       if (!row.child) {
         const created = await core.execute({
           type: 'thread.create', commandId: 'rd-task-create-' + attempt,
           title: row.task.title, ...agent,
           ...(parent.projectId ? { projectRoot: parent.projectId } : { cwd: parent.cwd }),
-          worktree: input.worktree ?? 'root',
-        }, { raceBase: row.race, bindNewThread: (child, sink) => {
+          worktree: input.worktree === 'new' ? 'new' : 'root',
+        }, { raceBase: row.race, sharedTree: row.sharedTreeId ? { parentId: parent.id, worktreeId: row.sharedTreeId } : undefined,
+          bindNewThread: (child, sink) => {
           const record = fresh();
           requireLiveThread(core, input.threadId);
           if (input.linked) this.links.assertProject(input.threadId, input.linked.projectId);
@@ -283,6 +318,16 @@ export class Delegations {
       }
       const next = fresh();
       const child = taskChild(core, next.child!, input);
+      if (next.sharedTreeId && (child.cwd !== parent.cwd || child.projectId !== parent.projectId ||
+          core.modules.workspace.getWorktree(child.id)?.id !== next.sharedTreeId)) {
+        throw new RpcError('conflict', '子对话已不在原工作树中。');
+      }
+      if (needsApproval(core, child)) {
+        const ledger = ledgerFor(next, core.now());
+        ledger.deferStart(id, '请在本机核准项目安装命令，再继续任务。');
+        core.jobUpdate(sink => journal.transition(next, ledger, sink));
+        return view(next);
+      }
       if (next.race) {
         const work = core.modules.workspace.getWorktree(child.id);
         if (!work || work.baseCommit !== next.race.commit || work.projectRoot !== parent.projectId) {
@@ -323,14 +368,17 @@ export class Delegations {
     const ledger = ledgerFor(row, this.core.now());
     try {
       if (action === 'retry') {
-        this.validateParent(threadId);
+        const deferred = awaitingInstall(row.task);
+        this.validateParent(threadId, deferred);
         if (row.race && this.journal.db.prepare('SELECT 1 FROM race_runs WHERE id=? AND published IS NOT NULL').get(row.race.id)) {
           throw new RpcError('conflict', '这场竞速已有发布记录，不能重新启动。');
         }
-        if (row.task.state === 'failed' || row.task.state === 'pending') {
+        if (deferred || row.task.state === 'failed' || row.task.state === 'pending') {
           agentSpec(this.core, row.input);
           if (row.input.linked) this.links.assertProject(threadId, row.input.linked.projectId);
-          if (row.child) taskChild(this.core, row.child, row.input);
+          if (row.child && needsApproval(this.core, taskChild(this.core, row.child, row.input))) {
+            throw new RpcError('conflict', '请先在本机核准项目安装命令。');
+          }
         }
         return await this.start(row, input);
       }
@@ -398,17 +446,20 @@ export class Delegations {
     }
     const live = child && core.hasSession(child);
     // 仅由宿主确认从未派发、且同一事务撤销待发指令时，才可以直接取消。
-    const unsent = !live && row.task.state === 'starting' && (!child || !core.store.getReceipt('rd-task-send-' + attempt)
+    const deferred = awaitingInstall(row.task);
+    const unsent = !live && (deferred || row.task.state === 'starting') && (!child || !core.store.getReceipt('rd-task-send-' + attempt)
       || core.store.listPendingEffects().some(e => e.threadId === child && e.effect.type === 'send' &&
         e.effect.messageId === 'rd-task-send-' + attempt && !core.hasSession(child)));
-    if (unsent) ledger.cancelUnlaunched(id, attempt);
-    else if (!live) ledger.markUnknown(id, attempt, '未拿到退出证据，请核实进程状态。');
+    if (unsent) {
+      if (deferred) ledger.resumeStart(id);
+      ledger.cancelUnlaunched(id, attempt);
+    } else if (!live) ledger.markUnknown(id, attempt, '未拿到退出证据，请核实进程状态。');
     else ledger.requestStop(id);
     core.jobUpdate(sink => {
       if (input) journal.remember(input.commandId, input, id);
       if (child) {
         cancelFollowUps(core, child, sink, '子任务已请求停止');
-        if (unsent) {
+        if (unsent && !deferred) {
           for (const effect of core.store.listPendingEffects()) {
             if (effect.threadId === child) sink.inTransaction.updateEffect(effect.id, 'voided', '启动前已取消');
           }

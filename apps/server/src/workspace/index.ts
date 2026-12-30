@@ -21,6 +21,7 @@ import { removeMerged } from './cleanup.ts';
 import { InstallLifecycle } from './install-lifecycle.ts';
 import { WorktreeRetention } from './retention.ts';
 import { GIT_PREFERENCES_SCHEMA, worktreeOptions } from './git-preferences.ts';
+import { memberTree, sharedCheckout } from './members.ts';
 import { WORKSPACE_SCHEMA } from './schema.ts';
 import {
   createWorktree,
@@ -109,7 +110,7 @@ export class Workspace {
   }
 
   getWorktree(threadId: string): WorktreeRecord | null {
-    return getWorktree(this.db, threadId);
+    return getWorktree(this.db, threadId) ?? memberTree(this.db, threadId) ?? null;
   }
 
   listWorktrees(options: { projectRoot?: string; includeRemoved?: boolean } = {}): WorktreeRecord[] {
@@ -127,7 +128,7 @@ export class Workspace {
    */
   isReady(threadId: string): boolean {
     const record = getWorktree(this.db, threadId);
-    return record === null || record.ready;
+    return record ? record.ready : memberTree(this.db, threadId) !== null;
   }
 
   /** 跑项目的安装命令。没经人批准不会执行，执行前会重新读一遍配置。 */
@@ -206,7 +207,7 @@ export class Workspace {
   ): RollbackResult {
     const record = getWorktree(this.db, threadId);
     const common = { providerCanRollback: options.providerCanRollback, beforeApply: options.beforeApply, afterApply: options.afterApply };
-    if (record !== null && record.path === resolve(options.cwd)) {
+    if (record !== null && record.path === resolve(options.cwd) && !sharedCheckout(this.db, threadId)) {
       return this.checkpoints.rollback(threadId, record.path, seq, { ...common, shared: false });
     }
     return this.checkpoints.rollback(threadId, options.cwd, seq, {

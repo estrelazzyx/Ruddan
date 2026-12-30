@@ -34,6 +34,8 @@ function ConfirmStop({ context, thread, tasks, links, hosts, close }: Props & { 
   const source = useTransport();
   const { toast } = useToast();
   const command = useTaskCommand(context, 'family');
+  // 只看本机范围不会发命令。刷新中仍可展开，最终确认受服务端最新列表约束。
+  const previewDisabled = links.length ? command.disabled : command.busy || source.connectionState !== 'online';
   const [review, show] = useState<'checking' | ReviewedStop[]>();
   const visit = useRef(0);
   const prepare = async () => {
@@ -69,7 +71,7 @@ function ConfirmStop({ context, thread, tasks, links, hosts, close }: Props & { 
           onClick={() => void stop([])}>{en ? 'Stop on source only' : '仅停止来源'}</Button>
       </>}
       <Button variant={close ? 'secondary' : 'ghost'} type="button" size="sm" data-task-stop-family=""
-        disabled={command.disabled} onClick={() => void prepare()}>
+        disabled={previewDisabled} onClick={() => void prepare()}>
         {close ? (en ? `Review paired tasks (${links.length})…` : `核对其他环境的任务（${links.length}）…`)
           : (en ? 'Stop chat and subtasks…' : '停止此对话及子任务…')}
       </Button>

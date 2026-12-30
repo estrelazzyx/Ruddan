@@ -4,6 +4,7 @@ import { matchesToken, routesOf, sharesMemberScope, type ReceiverRoute } from '.
 import { DAY, commandOf, copyRequest, installation, uuid, validPolicy, validRun, type Delivery, type Policy, type Pull } from './protocol.ts';
 import { feedback, Replies, type Feedback } from './feedback.ts';
 import { Journal } from './journal.ts';
+import { answerCheck, type ProbeTarget } from './probe.ts';
 
 const empty = (status:number):PlatformReply=>({status,contentType:'text/plain; charset=utf-8',body:''});
 interface Recipient { userId:string; chatId:string; topicId?:string; approval:boolean; card:boolean }
@@ -15,6 +16,8 @@ export interface ReceiverOptions {
   fetch:typeof fetch;
   now?:()=>number;
   waitMs?:number;
+  /** 仅独立启动向导使用。首次授权前将新配置独占写入私有目录。 */
+  beforeRegister?:(id:string)=>void;
 }
 
 /** 常开自托管设备。接收与授权不依赖执行主机在线，所有启动及审批仍由主机负责。 */
@@ -24,6 +27,7 @@ export class BotReceiver {
   private readonly replies:Replies;
   private readonly now:()=>number;
   private readonly waitMs:number;
+  private readonly beforeRegister?:ReceiverOptions['beforeRegister'];
   private readonly polls=new Map<string,Poll>();
   private readonly departed=new Map<string,string>();
   // 每个绑定只保留最近一次隐私标记。在途回执一旦受限，关闭隐私也不补发旧详情。
@@ -38,6 +42,7 @@ export class BotReceiver {
     this.replies=new Replies(options.fetch);
     this.now=options.now??Date.now;
     this.waitMs=options.waitMs??15_000;
+    this.beforeRegister=options.beforeRegister;
     this.journal=new Journal(options.database,[...this.routes.values()]);
     this.journal.prune(this.now());
     this.cleanup=setInterval(()=>{
@@ -51,6 +56,10 @@ export class BotReceiver {
     return !!route && matchesToken(route,header);
   }
 
+  check(id:string,header:string,target:ProbeTarget='poll') {
+    if (!this.closed) return answerCheck(this.routes.get(id),header,this.now(),target);
+  }
+
   private available(id:string) { return this.polls.has(id); }
 
   /** 确认只清理对应已发包。服务器没等到回执的派活一律交给人核实。 */
@@ -62,6 +71,7 @@ export class BotReceiver {
     if (this.departed.get(id)===input.nonce) return Promise.resolve(null);
     const now=this.now();
     const policy=input.policy;
+    this.beforeRegister?.(id);
     this.journal.register(id,policy,now);
     if (policy.private) this.privacyMarks.set(id,Symbol());
     this.recent.set(id,now);

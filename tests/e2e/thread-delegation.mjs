@@ -10,6 +10,7 @@ import { FakeAdapter, FAKE_CAPABILITIES } from '../../apps/server/test/fake-adap
 import { createLiveTransport } from '../../apps/web/src/lib/live-transport.ts';
 import { temporary } from '../../evals/perf/host.mjs';
 import { chrome, until } from './chrome.mjs';
+import { route } from './loopback-route.mjs';
 import { pairDevice, verifyWidth } from './cross-environment-inbox.mjs';
 
 const { values } = parseArgs({ options: { dist: { type: 'string' }, screenshots: { type: 'string' } } });
@@ -278,7 +279,7 @@ async function earlierAttempt(p, id) {
   await snapshot(p, 'current-attempt');
 }
 
-async function stopGroup(phone, viewer, admin, parent) {
+async function stopGroup(phone, viewer, admin, parent, link) {
   const run = async (threadId, title) => (await admin.call('delegation.create', {
     threadId, title, driverId: 'codex', prompt: 'hang', commandId: randomUUID(),
   })).task;
@@ -292,7 +293,17 @@ async function stopGroup(phone, viewer, admin, parent) {
   await until(async () => (await get(c)).state === 'running', '下一级任务开始');
   await state(viewer, b.taskId, 'running');
   assert.equal(await exists(viewer, '[data-task-stop-family]'), false);
-  await phone.click('[data-task-stop-family]:enabled');
+  // 正好在手机取点和抬手之间刷新，不应关掉只读的范围预览。真正停止需等本轮核对结束。
+  await phone.visible('[data-task-refresh]:enabled');
+  link.pauseDownload();
+  try {
+    await phone.click('[data-task-refresh]:enabled');
+    await phone.wait(() => document.querySelector('[data-task-refresh]')?.disabled, '刷新尚未完成');
+    assert.ok(await exists(phone, '[data-task-stop-family]:enabled'), '后台刷新期间应能展开本机任务范围');
+    await phone.click('[data-task-stop-family]:enabled');
+    await phone.visible('[data-task-confirm-family]:disabled');
+  } finally { link.resumeDownload(); }
+  await phone.visible('[data-task-confirm-family]:enabled');
   await phone.click('[data-task-keep-family]');
   for (const job of [a, b, c]) assert.equal((await get(job)).state, 'running');
   await phone.click('[data-task-stop-family]:enabled');
@@ -430,7 +441,9 @@ async function checkpoint(p, viewer, admin, parent, codex, root) {
     await page.visible(card + ' [data-task-save-pending]');
     assert.equal(await exists(page, card + ' [data-task-send], ' + card + ' [data-task-action]'), false);
     assert.match(await page.evaluate(s => document.querySelector(s + ' [data-task-chat]').textContent, card),
-      page === p ? /去子对话补存/ : /打开子对话/);
+      /单独打开子对话/);
+    if (page === p) await page.visible(card + ' [data-checkpoint-retry]:enabled');
+    else assert.equal(await exists(page,card+' [data-checkpoint-retry]'),false);
     await snapshot(page, 'save-pending');
   }
   await p.click(card + ' [data-task-chat]');
@@ -497,6 +510,7 @@ await temporary(async directory => {
     remoteBind: '127.0.0.1', remotePort: 0, adapters: new Map([['claude', claude], ['codex', codex]]) });
   let app = start();
   let browser, admin, phone;
+  const link = await route();
   try {
     const { url } = await app.listen(0);
     const { port } = await app.remote.listen();
@@ -505,13 +519,14 @@ await temporary(async directory => {
     const { thread } = await admin.call('thread.create', { title: '父对话', driverId: 'claude', command: ['claude'],
       mode: 'supervised', projectRoot: root });
     browser = chrome(directory);
-    phone = { ...await browser.page(url + '/#/threads/' + thread.id, true, { width: 320, height: 568 }), width: 320 };
+    link.connect(Number(new URL(url).port));
+    phone = { ...await browser.page(link.url + '/#/threads/' + thread.id, true, { width: 320, height: 568 }), width: 320 };
     const result = await composeTask(phone, thread.id, app);
     await childMessages(phone, result, thread.id);
     const viewer = await checkRole(browser, 'http://127.0.0.1:' + port, admin, thread.id, result.taskId);
     await nativeViewer(viewer, claude.sessions[0], result.taskId);
     const retried = await controls(phone, viewer, admin, thread.id, codex, claude);
-    await stopGroup(phone, viewer, admin, thread.id);
+    await stopGroup(phone, viewer, admin, thread.id, link);
     await earlierAttempt(phone, retried);
     await verifyGuest(browser, 'http://127.0.0.1:' + port, admin, thread.id);
     await checkpoint(phone, viewer, admin, thread.id, codex, root);
@@ -545,6 +560,7 @@ await temporary(async directory => {
     throw e;
   } finally {
     admin?.dispose();
+    link.close();
     await Promise.all([browser?.close(), app.close()]);
   }
 });

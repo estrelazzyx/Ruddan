@@ -193,7 +193,7 @@ export function SideChat({ thread, focus, delegate, linkedSide, unpin }: {
               : <p>{en ? 'No side chats to view.' : '暂无可查看的侧边聊天。'}</p>}
           </div>}
     {writable && <form className="m-side-chat__composer" onSubmit={e => { e.preventDefault(); void submit(); }}>
-      {(waiting || running) && <small role="status">{waiting ? (en ? 'Open separately to handle the request.' : '请单独打开，处理待办后再继续。')
+      {(waiting || running) && <small role="status">{waiting ? (en ? 'Waiting for a reply. Review the request above or open this chat.' : '正在等答复，可在上方查看待办或单独打开。')
         : en ? 'Replying…' : '正在回复…'}</small>}
       {confirm && <div role="alert" data-side-confirm="" className="m-side-access-confirm">
         <strong>{en ? 'Allow full access in this side chat?' : '允许这段侧聊完全访问？'}</strong>

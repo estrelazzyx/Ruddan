@@ -21,6 +21,7 @@ import { canManageBots } from '../../settings/bots/available.ts';
 import { DetailEnvironment, Link, useRoute } from '../../../lib/router.ts';
 import { useTransport } from '../../../app/transport.tsx';
 import { ChatRoles } from '../workspace/ChatRoles.tsx';
+import { PanelInbox } from '../workspace/PanelInbox.ts';
 import { PanelContent, WorkspaceRail, toolList, useWorkspacePanel } from '../workspace/WorkspaceRail.tsx';
 import type {
   DelegationLink,
@@ -395,12 +396,15 @@ export default function ThreadPage(): JSX.Element {
       <UserTerminal key={threadId} threadId={threadId} label={terminalLabel} archived={!!thread?.isArchived} /> :
       <TerminalView key={threadId + ':' + terminal} threadId={threadId} session={terminal} label={terminalLabel} />}
   </Suspense>;
-  const content = active === 'tasks' && thread ?
+  const body = active === 'tasks' && thread ?
     <TaskSheet key={threadId} thread={thread} events={feed.events} narrow={narrow} inline={desktop} close={tasks.close} /> : active && active !== 'tasks' && active !== 'user' && active !== 'agent' && thread ?
     <PanelContent key={JSON.stringify([workspace.scope, threadId, active])} tool={active} thread={thread}
       linkedSide={workspace.side} unpin={() => workspace.open('side')}
       value={workspace.selected?.value} close={() => setTerminal(null)}
       delegate={canListTasks && transport.supports('delegation.create') ? () => setTerminal('tasks') : undefined} /> : terminalContent;
+  const content = thread && (active === 'tasks' || active === 'side') ?
+    <PanelInbox.Provider value={{ sourceId: thread.id, environmentId: thread.environmentId, items: inbox.data?.items ?? [],
+      stale: !!inbox.error || inbox.refreshing, busy: busyItemId, respond: resolve }}>{body}</PanelInbox.Provider> : body;
   const shellButton = !removed && transport.supportsTerminal('user') ?
     <button key="user" data-workspace-tool="terminal" type="button" className="m-icon-button"
               title={t(detailMessages, 'terminal')} ref={terminalButton} data-workspace-terminal="" aria-expanded={terminal === 'user'}

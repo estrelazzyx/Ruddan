@@ -17,6 +17,7 @@ import { cancelPending as cancelFollowUps, deliveryEvents, isLetter } from '../d
 import type { InboxItem, Tx } from '../store.ts';
 import { effortMismatch, type KernelCommand } from '../validate.ts';
 import { resolveMode } from '../permissions/modes.ts';
+import { requireSharedTree, type SharedTree } from '../workspace/members.ts';
 import { beginReviewTurn } from '../workspace/checkpoints.ts';
 import { pendingCheckpoint, saveTurnCheckpoint } from './turn-checkpoint.ts';
 import { pendingRestore } from './restore-journal.ts';
@@ -81,7 +82,7 @@ const closedRequest = (item: InboxItem): Refusal =>
  * 事务之前做，是因为建工作树可能要问人（项目声明的命令会触发 Git hooks），而事务里不能等人。
  */
 export async function prepareCreate(core: Core, command: CreateCommand, launch: ResolvedCommand,
-  raceBase?: { ref: string; commit: string }): Promise<PreparedCreate> {
+  raceBase?: { ref: string; commit: string }, sharedTree?: SharedTree): Promise<PreparedCreate> {
   // 没有能力声明的驱动（或没登记能力表）按“什么模式都不提供”处理：线程落在 Ruddan 这一侧的监督（FR-PRM-06）。
   const capabilities = core.capabilities(command.driverId) ?? { permissionModes: [] };
 
@@ -121,7 +122,15 @@ export async function prepareCreate(core: Core, command: CreateCommand, launch: 
   let warnings: string[] = [];
   let cleanup = async (): Promise<void> => undefined;
 
-  if (command.worktree === 'new') {
+  if (sharedTree) {
+    const parent = core.store.getThread(sharedTree.parentId);
+    if (raceBase || command.worktree === 'new' || !parent || !projectRoot || projectRoot !== parent.projectId) {
+      throw new PrepareReject('conflict', '委派的项目与主对话不一致。');
+    }
+    const tree = requireSharedTree(core, parent, sharedTree.worktreeId);
+    cwd = tree.path;
+    workspace = 'worktree';
+  } else if (command.worktree === 'new') {
     if (projectRoot === null) throw new PrepareReject('invalid_params', '新建工作树需要一个项目：请给出 projectRoot');
     const config = core.modules.workspace.loadConfig(projectRoot);
     if (!config.ok) throw new PrepareReject('invalid_params', `项目的 marina.json 不合法：${config.errors.join('；')}`);

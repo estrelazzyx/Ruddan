@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, Dialog, useToast } from '@marina/ui';
 import { useTransport } from '../../../app/transport.tsx';
+import { Link } from '../../../lib/router.ts';
 import { useT } from '../../../lib/i18n/index.ts';
 import type { ThreadSummary, WorktreeInstallation } from '../../../lib/transport.ts';
 import { toTransportError, useTransportCall } from '../shared/hooks.ts';
@@ -18,26 +19,28 @@ function visibleText(value: string): string {
     char => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'));
 }
 
-interface Props {
-  thread: ThreadSummary;
+type Props = {
   revision: number;
   onChange: (info: WorktreeInstallation | null) => void;
-}
+} & ({ thread: ThreadSummary; taskThreadId?: never } | { taskThreadId: string; thread?: never });
 
-export function WorkspaceInstall({ thread, revision, onChange }: Props) {
+export function WorkspaceInstall({ thread, taskThreadId, revision, onChange }: Props) {
   const transport = useTransport();
   const t = useT();
   const { toast } = useToast();
   const [snapshot, setSnapshot] = useState<WorktreeInstallation | null>(null);
   const [busy, setBusy] = useState(false);
-  const threadId = thread.id;
+  const threadId = thread ? thread.id : taskThreadId;
   const { data, reload, error, refreshing } = useTransportCall('workspace.installInfo', { threadId },
-    [threadId, thread.status, thread.statusReason, revision]);
+    [threadId, thread?.status, thread?.statusReason, revision]);
   const running = data?.state === 'running';
-  const failedToSend = thread.statusReason === 'install-not-approved' || thread.statusReason === 'install-failed';
-  const retry = failedToSend && thread.status === 'failed' && installationAllowsSend(data) && transport.supports('thread.retry');
+  const failedToSend = thread?.statusReason === 'install-not-approved' || thread?.statusReason === 'install-failed';
+  const parent = thread?.delegatedFrom && thread.delegationState !== 'completed' ? thread.delegatedFrom : null;
+  const deferred = !!parent && (failedToSend || thread?.delegationState === 'waiting') &&
+    data?.state !== 'done' && data?.state !== 'not-needed';
+  const retry = !parent && failedToSend && thread?.status === 'failed' && installationAllowsSend(data) && transport.supports('thread.retry');
 
-  useEffect(() => { onChange(busy ? null : data); }, [busy, data, onChange]);
+  useEffect(() => { onChange(busy || deferred || error ? null : data); }, [busy, deferred, error, data, onChange]);
   useEffect(() => {
     if (!running) return;
     const timer = setInterval(reload, 1000);
@@ -54,6 +57,7 @@ export function WorkspaceInstall({ thread, revision, onChange }: Props) {
     setBusy(true);
     try {
       if (!review) {
+        if (!thread || !retry) return;
         await transport.call('thread.retry', { threadId, expectedLastSeq: thread.lastSeq });
       } else if (review.command) {
         const params = { threadId, expectedVersion: review.version, command: review.command };
@@ -78,16 +82,20 @@ export function WorkspaceInstall({ thread, revision, onChange }: Props) {
   if (!snapshot && !retry && (data?.state === 'not-needed' || (data?.state === 'done' && !data.approved))) return null;
   const label = error ? 'error' : !data ? 'loading' : data.problem ?? (running ? 'running'
     : data.state === 'done' ? 'done' : data.state === 'failed' ? 'failed'
-      : retry ? 'retryHint' : data.approved ? 'pending' : 'waiting');
+      : retry ? 'retryHint' : data.approved ? (deferred || taskThreadId ? 'taskReady' : 'pending') : 'waiting');
   const review = data?.approved ? transport.supports('workspace.revokeInstall') : transport.supports('project.approveCommand');
   return (
     <div className="m-install" data-install={data?.state ?? (error ? 'error' : 'loading')}>
       <span role="status">{t(installMessages, label)}</span>
       <div className="m-install__actions">
         {data?.command && review && (!running || data.approved) &&
-          <Button size="sm" disabled={busy} data-install-review="" onClick={() => setSnapshot(data)}>
+          <Button size="sm" disabled={busy || refreshing} data-install-review="" onClick={() => setSnapshot(data)}>
             {t(installMessages, data.approved ? 'manage' : 'review')}
           </Button>}
+        {parent && deferred && installationAllowsSend(data) && transport.supports('delegation.list') &&
+          <Link data-install-parent="" to={'/threads/' + encodeURIComponent(parent) + '?child=' + encodeURIComponent(threadId)}>
+            {t(installMessages, 'continueInParent')}
+          </Link>}
         {retry && <Button size="sm" variant="primary" disabled={busy} data-install-retry="" onClick={() => void act(null)}>
           {t(installMessages, 'retry')}
         </Button>}

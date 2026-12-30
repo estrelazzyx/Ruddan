@@ -46,6 +46,9 @@ export function TaskForm({ context, thread, events, keep, created, remote }: Tas
   const [title, setTitle] = useVisitState('title', '', scope);
   const [choice, choose] = useVisitState<ModelChoice | null>('agent', null, scope);
   const [separate, setSeparate] = useVisitState('separate', false, scope);
+  const [folder, setFolder] = useVisitState<'parent' | 'root'>('folder', 'parent', scope);
+  const inTree = !remote && thread.workspace === 'worktree' && !!thread.projectId;
+  const worktree = separate && thread.projectId ? 'new' : inTree ? folder : 'root';
   const identity = [thread.environmentId, client.session?.id];
   const adapters = useTransportCall('provider.adapters', {}, identity, client.supports('provider.adapters'));
   const profiles = useTransportCall('provider.instances', {}, identity, client.supports('provider.instances'));
@@ -64,13 +67,14 @@ export function TaskForm({ context, thread, events, keep, created, remote }: Tas
       prompt: prompt.trim(), ...(title.trim() ? { title: title.trim() } : {}),
       driverId: current.driverId, ...(current.instanceId ? { providerInstanceId: current.instanceId } : {}),
       ...(model ? { model } : {}), ...(effort ? { effort } : {}),
-      worktree: separate && thread.projectId ? 'new' : 'root',
+      worktree,
     };
     const clear = () => {
       setPrompt('');
       setTitle('');
       choose(null);
       setSeparate(false);
+      setFolder('parent');
     };
     if (remote) {
       keep();
@@ -139,7 +143,23 @@ export function TaskForm({ context, thread, events, keep, created, remote }: Tas
       : '草稿里的模型或推理强度已不可用，请重新选择。'}</p>}
     {current?.instanceId && !missing && <small>{en ? 'Account · ' : '账号 · '}{current.label}</small>}
     {missing && !loading && <p role="alert">{en ? 'The selected account is unavailable. Choose again.' : '所选账号不可用，请重新选择。'}</p>}
-    {thread.projectId && <label className="m-task-check">
+    {inTree ? <label className="m-link-choice">
+      {en ? 'Working directory' : '工作目录'}
+      <select data-task-location="" value={worktree} disabled={command.busy} onChange={e => {
+        const value = e.target.value;
+        setSeparate(value === 'new');
+        if (value === 'parent' || value === 'root') setFolder(value);
+      }}>
+        <option value="parent">{en ? 'Share the parent worktree' : '共用主对话工作树'}</option>
+        <option value="new">{en ? 'New Git worktree' : '新建独立 Git 工作树'}</option>
+        <option value="root">{en ? 'Project root' : '项目根目录'}</option>
+      </select>
+      {worktree !== 'new' && <small data-task-folder=""><bdi>{client.session ? (worktree === 'parent' ? thread.branch : thread.projectId?.split(/[/\\]/).pop())
+          : worktree === 'parent' ? thread.cwd : thread.projectId}</bdi>
+        {worktree === 'parent'
+          ? (en ? ' · Includes uncommitted changes. Both chats can change these files.' : ' · 包含未提交的改动，两个对话都可修改这些文件。')
+          : (en ? ' · Excludes changes in the parent worktree.' : ' · 不含主对话工作树里的改动。')}</small>}
+    </label> : thread.projectId && <label className="m-task-check">
       <input type="checkbox" data-task-worktree="" checked={separate} disabled={command.busy}
         onChange={e => setSeparate(e.target.checked)} />
       {en ? 'Use a separate Git worktree' : '使用独立 Git 工作树'}
@@ -147,7 +167,8 @@ export function TaskForm({ context, thread, events, keep, created, remote }: Tas
     <p className="m-task-hint">
       {thread.environmentName} · {thread.projectTitle || (en ? 'Current folder' : '当前目录')}
       {en ? '. A person approves requests in supervised mode.' : '。子任务使用监督模式，审批由人确认。'}
-      {separate && thread.projectId && (en ? ' A worktree separates files and shares the host account.' : '工作树分开文件改动，仍共用主机账户。')}
+      {worktree === 'new' && (en ? ' A new worktree starts from a commit and shares the host account. Uncommitted code changes stay here.'
+        : '新工作树从提交开始，不带入未提交的代码改动，仍共用主机账户。')}
     </p>
     {command.error && <p role="alert">{command.error}</p>}
     <Button type="submit" variant="primary" data-task-submit="" loading={command.busy} disabled={!enabled}>

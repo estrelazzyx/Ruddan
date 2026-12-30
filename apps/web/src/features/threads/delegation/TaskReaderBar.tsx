@@ -36,7 +36,7 @@ export function TaskReaderBar({ task, siblings, all, refresh, stale }: Props) {
       <select className="m-select" aria-label={en ? 'Switch child chat' : '切换子对话'} data-child-switch=""
         value={task.childThreadId ?? ''} onChange={e => switchChild(e.currentTarget.value)}>
         {siblings.map(t => <option key={t.taskId} value={t.childThreadId}>
-          {t.taskNumber ? '#' + t.taskNumber + ' · ' : ''}{t.title} · {driverName(t.driverId, en)} · {states[t.state][en ? 1 : 0]}
+          {t.taskNumber ? '#' + t.taskNumber + ' · ' : ''}{t.title} · {driverName(t.driverId, en)} · {t.waitingForCheckpoint ? (en ? 'Save pending' : '待补存') : states[t.state][en ? 1 : 0]}
         </option>)}
       </select>}
     <button className="m-icon-button" type="button" data-task-refresh="" title={refreshText}

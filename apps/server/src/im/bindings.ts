@@ -18,7 +18,7 @@ export type Rule = ImRule & { id: string; revision: string; keyfile: string };
 type Row = { id: string; revision: string; keyfile: string; rules: string };
 type ConnectionState = NonNullable<ImBinding['relay']>;
 
-function relayConfig(raw:unknown) {
+export function relayConfig(raw:unknown) {
   try { return linkOf(raw); }
   catch { return invalid('请填写自托管收件机的 HTTPS 源地址和独立的 32–128 位连接令牌。'); }
 }
@@ -237,6 +237,15 @@ export class Bindings {
     this.db.prepare('DELETE FROM im_choices WHERE binding=?').run(id);
   }
 
+  independentToken(id:string, token:string, original?:PlatformConfig, config?:PlatformConfig|null) {
+    const reused=Object.values(config??{}).includes(token) || Object.values(original??{}).includes(token) ||
+      this.db.prepare('SELECT * FROM im_bindings WHERE id<>?').all(id).some(row=>{
+        const other=this.bundle(from(row as unknown as Row));
+        return other?.relay?.token===token || Object.values(other?.config??{}).includes(token);
+      });
+    if (reused) invalid('请为这个绑定单独生成收件令牌，不可复用平台凭据或其他机器人的令牌。');
+  }
+
   save(raw: unknown): { binding: ImBinding; changed: boolean } {
     const p = recordOf(raw);
     const command = textOf(p,'commandId');
@@ -262,15 +271,7 @@ export class Bindings {
     const rev = randomUUID();
     const replace = !!config || relay!==undefined;
     const selected = relay===undefined ? original?.relay : relay??undefined;
-    if (selected) {
-      const reused=Object.values(config??{}).includes(selected.token) ||
-        Object.values(original?.config??{}).includes(selected.token) ||
-        this.db.prepare('SELECT * FROM im_bindings WHERE id<>?').all(id).some(row=>{
-          const other=this.bundle(from(row as unknown as Row));
-          return other?.relay?.token===selected.token || Object.values(other?.config??{}).includes(selected.token);
-        });
-      if (reused) invalid('请为这个绑定单独生成收件令牌，不可复用平台凭据或其他机器人的令牌。');
-    }
+    if (selected) this.independentToken(id,selected.token,original?.config,config);
     const key = replace ? this.write(config??original!.config,selected) : old!.keyfile;
     try {
       this.core.store.db.transaction(()=>{
@@ -332,6 +333,7 @@ export class Bindings {
       {state:rule.enabled?'connecting':'paused',lastConnectedAt:null})};
     const cardReady = !!config && (rule.platform==='wecom' || (rule.platform==='dingtalk' && !!config.cardTemplateId));
     return { ...safe, callbackPath:'/api/im/'+rule.id, credentialsReady:!!config,
+      ...(config && platformConfigFields(rule.platform).optional.some(key=>!!config[key]) ? {receiverOptional:true} : {}),
       ...(['dingtalk','wecom'].includes(rule.platform) ? {cardReady} : {}),
       ...(relay ? {relay} : {}),
       lastReceivedAt:stats.received as number|null,lastDeliveredAt:stats.sent as number|null,activeJobs:Number(stats.jobs) };
