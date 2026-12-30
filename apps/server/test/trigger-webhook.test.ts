@@ -176,3 +176,84 @@ it('FR-ORG-06 停用后重新启用不会接走旧连接的尾段，分块请求
   assert.equal(await second.result, 413);
   assert.equal(list().runs.length, 0);
 });
+
+const approvalStage = { kind: 'approval', prompt: '人工核对后继续' } as const;
+
+it('FR-ORG-06 从只有十分钟回执的旧库升级，保留执行中的派活身份，删除规则后释放', async t => {
+  const { f, clock, list, sign, post, restart, active } = await webhookHost(t, { steps: [approvalStage] });
+  const event = 'pre-upgrade';
+  const body = '确认投递内容';
+  assert.equal(await post(body, sign(body, event)), 202);
+  await waitFor(() => list().runs[0]?.flow?.pending?.kind === 'approval', '原流程等待中');
+  const runId = list().runs[0]!.id;
+  // 将当前临时库还原成 v1。只保留旧版已记录的时间、规则和回执。
+  f.app.orchestrator.store.db.raw.exec(`
+    DROP TABLE trigger_event_runs;
+    UPDATE schema_modules SET version=1 WHERE name='triggers';
+  `);
+  await restart();
+  clock.advance(11 * minute);
+  f.app.ctx.triggers.repo.prune(clock.now());
+  const db = f.app.orchestrator.store.db.raw;
+  assert.equal(db.prepare('SELECT 1 FROM trigger_seen').get(), undefined);
+  const rows = db.prepare('SELECT * FROM trigger_event_runs').all();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]!.runId, runId);
+  assert.equal(JSON.stringify(rows).includes(event), false);
+  assert.equal(JSON.stringify(rows).includes(body), false);
+  assert.equal(await post(body, sign(body, event)), 200);
+  assert.deepEqual(list().runs.map(r => r.id), [runId]);
+  await f.call('trigger.remove', revision(active));
+  assert.equal(db.prepare('SELECT 1 FROM trigger_event_runs').get(), undefined);
+  assert.equal(await post(body, sign(body, event)), 404);
+});
+
+it('FR-ORG-06/09 同一 Webhook 等待人工确认超过十分钟，重新签名、重启后仍只有原流程', async t => {
+  const { f, clock, list, sign, post, restart } = await webhookHost(t, { steps: [approvalStage] });
+  const body = '长期运行';
+  assert.equal(await post(body, sign(body)), 202);
+  await waitFor(() => list().runs[0]?.flow?.pending?.kind === 'approval', '原任务进入人工确认');
+  const first = list().runs[0]!;
+  clock.advance(11 * minute);
+  await restart();
+  assert.equal(await post(body, sign(body)), 200);
+  assert.equal(await post('更新外部资料', sign('更新外部资料')), 200);
+  assert.deepEqual(list().runs.map(run => run.id), [first.id]);
+  assert.equal(f.claude.sessions.length, 1);
+  const current = list().runs[0]!;
+  await f.call('trigger.decide', { runId: first.id, token: current.flow!.pending!.token, decision: 'deny' });
+  // 确定结束后，同一标识恢复原有的十分钟窗口。
+  clock.advance(11 * minute);
+  assert.equal(await post(body, sign(body)), 202);
+  await waitFor(() => f.claude.sessions.length === 2, '新流程启动');
+  assert.equal(list().runs.length, 2);
+});
+
+it('FR-ORG-06 两个同毫秒的事件按各自状态去重，定时清理后不能用另一个事件的结束代替原流程', async t => {
+  const { f, clock, list, sign, post } = await webhookHost(t, { steps: [approvalStage] });
+  for (const id of ['same-time-a', 'same-time-b']) assert.equal(await post(id, sign(id, id)), 202);
+  await waitFor(() => list().runs.length === 2 && list().runs.every(r => r.flow?.pending?.kind === 'approval'), '两项等待');
+  const [, first] = list().runs;
+  await f.call('trigger.decide', { runId: first!.id, token: first!.flow!.pending!.token, decision: 'deny' });
+  clock.advance(11 * minute);
+  f.app.ctx.triggers.repo.prune(clock.now());
+  assert.equal(await post('new A', sign('new A', 'same-time-a')), 202);
+  assert.equal(await post('retry B', sign('retry B', 'same-time-b')), 200);
+  assert.equal(list().runs.length, 3);
+});
+
+it('FR-ORG-06 已送到驱动但中断的 Webhook 过期重投保留原待核实记录，不替用户重试', async t => {
+  const { f, clock, list, sign, post, restart } = await webhookHost(t);
+  const original = f.app.orchestrator.execute.bind(f.app.orchestrator);
+  t.mock.method(f.app.orchestrator, 'execute', (command: unknown, ctx?: Parameters<typeof original>[1]) =>
+    original(command, ctx?.firstMessage ? { ...ctx, firstMessage: { ...ctx.firstMessage, text: 'hang' } } : ctx));
+  assert.equal(await post('hang', sign('hang')), 202);
+  await waitFor(() => f.claude.sessions[0]?.received[0] === 'write:hang', '消息尚未完成');
+  const run = list().runs[0]!;
+  clock.advance(11 * minute);
+  await restart();
+  assert.equal(list().runs[0]?.state, 'unconfirmed');
+  assert.equal(await post('hang', sign('hang')), 200);
+  assert.deepEqual(list().runs.map(r => r.id), [run.id]);
+  assert.equal(f.claude.sessions.length, 1);
+});

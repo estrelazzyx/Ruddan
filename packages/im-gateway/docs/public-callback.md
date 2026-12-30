@@ -34,7 +34,9 @@
 | [钉钉](dingtalk.md) | 将企业内部机器人设为 [HTTP 接收模式](https://open.dingtalk.com/document/dingstart/robot-receive-message)，配置并发布。用卡片时另[注册卡片回调](https://open.dingtalk.com/document/development/register-card-callback-address) | 企业内成员发送 `ruddan help`，群内先提及机器人 |
 | [企业微信](wecom.md) | [自建应用接收消息](https://developer.work.weixin.qq.com/document/path/90930)中配置 URL、Token 和 EncodingAESKey。保留 GET 验证和 POST 事件，核对可信出口 IP | 可见范围内成员在应用单聊发 `ruddan help` |
 | [Slack](slack.md) | 分别设置 [Events API](https://docs.slack.dev/reference/events/url_verification/)、Interactivity 与 [Slash Commands](https://docs.slack.dev/interactivity/implementing-slash-commands/) 的 URL，给应用发送权限 | 已注册命令时发 `/ruddan help`。只配置消息事件时，在私聊发 `ruddan help` 或在频道提及机器人 |
-| [Discord](discord.md) | 在 Interactions Endpoint URL 完成 [PING](https://docs.discord.com/developers/interactions/receiving-and-responding)，[注册](https://docs.discord.com/developers/interactions/application-commands) `ruddan` 聊天输入命令和不带选项的 `help` 子命令，授权机器人向频道发消息 | 选择 `/ruddan help`，核对来自机器人的帮助回复 |
+| [Discord](discord.md) | 在 Interactions Endpoint URL 完成 [PING](https://docs.discord.com/developers/interactions/receiving-and-responding)，[注册](https://docs.discord.com/developers/interactions/application-commands) `ruddan` 聊天输入命令和不带选项的 `help` 子命令，授权机器人向频道发消息。使用收件机时可另注册 `cancel` 和必填的字符串选项 `ref` | 选择 `/ruddan help`，核对来自机器人的帮助回复 |
+
+Slack 在讨论串内请先提及机器人，再发 `ruddan help`。斜杠命令仅带频道编号时会按频道主区处理。在 Telegram 群中使用[定向命令](https://core.telegram.org/bots/faq#what-messages-will-my-bot-get)时，保留原话题并在命令后紧跟机器人的实际用户名，例如 `/ruddan@Ruddan_Test_Bot help`。
 
 首次握手只用于平台核对 URL。收到帮助命令和平台受理出站回复是两项不同的证据。打开 **接入与记录**，查看当前配置的时间，再回原会话核对实际回复。保存新配置后只统计新版本的收发，旧记录仍留在历史中。确认通过后，再按需要用 `run` 执行真实任务或用 `status` 查询任务。
 

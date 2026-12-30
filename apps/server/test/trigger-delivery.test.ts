@@ -75,6 +75,8 @@ it('FR-ORG-06/09 已接收的 Webhook 在第二步回执丢失时保留第一步
   assert.equal(root.state, 'unconfirmed');
   assert.equal(root.flow?.trace[0]?.state, 'completed');
   assert.equal(root.flow?.trace[1]?.state, 'unconfirmed');
+  clock.advance(11 * minute);
+  f.app.ctx.triggers.repo.prune(clock.now());
   await f.restart();
   assert.equal(await post((await f.app.listen(0)).url), 200);
   await tick();

@@ -41,7 +41,8 @@ function state(row: Row): ImTaskState {
   return row.turn_count === 0 ? 'starting' : 'unknown';
 }
 
-const projection = `SELECT j.thread,j.task_ref,j.outcome,j.active,i.at,t.turn_count,t.state,t.state_reason,
+const projection = `SELECT j.thread,j.task_ref,j.outcome,j.active,
+  coalesce(i.at,(SELECT g.received FROM im_run_guards g WHERE g.input=j.input)) AS at,t.turn_count,t.state,t.state_reason,
   (SELECT kind FROM inbox_items WHERE thread_id=t.id AND resolved_at IS NULL
     AND kind IN ('question','approval') ORDER BY created_at LIMIT 1) AS kind
   FROM im_jobs j LEFT JOIN im_inputs i ON i.id=j.input

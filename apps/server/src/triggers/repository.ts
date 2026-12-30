@@ -22,6 +22,11 @@ function decode(row: Record<string, unknown>): StoredRule {
 }
 
 export const openStates = "('queued','checking','running','waiting')";
+// 核对整个流程。首个智能体完成后，后面的审批、验证或其他智能体可能仍在等待。
+const protectEvent = `r.state IN ${openStates} OR r.state='unconfirmed' OR EXISTS (
+  SELECT 1 FROM trigger_flows f WHERE f.rootId=r.id AND
+    (f.phase!='done' OR json_extract(f.trace,'$[#-1].state')='unconfirmed')
+)`;
 export const conflict = () => new RpcError('conflict', '配置已变化，请刷新后确认。');
 export const digest = (s: string) => createHash('sha256').update(s).digest('hex');
 
@@ -55,6 +60,14 @@ export class TriggerRepository {
       );
       CREATE INDEX trigger_recent ON trigger_seen(ruleId,at);
       CREATE INDEX trigger_expiry ON trigger_seen(expiry);
+    `, `
+      CREATE TABLE trigger_event_runs (
+        event TEXT NOT NULL, runId TEXT NOT NULL, PRIMARY KEY(event,runId)
+      ) WITHOUT ROWID;
+      -- 旧版没有保存对应关系。同一毫秒内无法区分的旧回执，等该批任务都结束再释放。
+      INSERT INTO trigger_event_runs(event,runId)
+        SELECT s.event,r.id FROM trigger_seen s JOIN trigger_runs r
+        ON r.ruleId=s.ruleId AND r.scheduledAt=s.at AND r.kind='webhook';
     `]);
     this.flows = new TriggerFlows(this);
   }
@@ -190,6 +203,7 @@ export class TriggerRepository {
     this.core.store.db.transaction(() => {
       this.cancel(item.id);
       this.db.prepare('DELETE FROM trigger_seen WHERE ruleId=?').run(item.id);
+      this.db.prepare('DELETE FROM trigger_event_runs WHERE runId IN (SELECT id FROM trigger_runs WHERE ruleId=?)').run(item.id);
       this.db.prepare('DELETE FROM trigger_rules WHERE id=?').run(item.id);
     });
     this.keys.discard(item.keyfile);
@@ -209,6 +223,12 @@ export class TriggerRepository {
       VALUES(?,?,?,?,?,?,?,?)`).run(id, item.id, item.revision, item.rule.name, kind, at, state,
         state === 'queued' && content ? JSON.stringify(content) : null);
     if (state === 'queued') this.flows.attach(item, id);
+    return id;
+  }
+
+  protectedWebhook(ruleId: string, event: string) {
+    return !!this.db.prepare(`SELECT 1 FROM trigger_event_runs e JOIN trigger_runs r ON r.id=e.runId
+      WHERE e.event=? AND r.ruleId=? AND (${protectEvent}) LIMIT 1`).get(event, ruleId);
   }
 
   collect(now: number) {
@@ -249,5 +269,8 @@ export class TriggerRepository {
         AND rowid < (SELECT rowid FROM trigger_runs ORDER BY rowid DESC LIMIT 1 OFFSET 999)`).run();
     this.db.prepare(`DELETE FROM trigger_flows WHERE phase='done'
       AND NOT EXISTS (SELECT 1 FROM trigger_runs WHERE id=rootId)`).run();
+    this.db.prepare(`DELETE FROM trigger_event_runs WHERE NOT EXISTS (
+      SELECT 1 FROM trigger_runs r WHERE r.id=trigger_event_runs.runId AND (${protectEvent})
+    )`).run();
   }
 }

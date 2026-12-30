@@ -16,6 +16,33 @@
 | `publicKey` | 应用的 Public Key，64 位十六进制，校验签名 |
 | `botToken` | Bot Token，供机器人向指定频道主动发消息 |
 
+## 管理员可复用的命令定义
+
+下方是一个 `CHAT_INPUT` 命令的完整 JSON，适合先在试用服务器核对。管理员可按 [Discord 应用命令注册说明](https://docs.discord.com/developers/interactions/application-commands#create-guild-application-command)单独登记这一条。**同名命令会被替换**，若已有自定义选项请先核对并合并，勿批量覆盖其他命令。Ruddan 不会代为注册。本示例不需要填入任何令牌。只用主机直连时，去掉最后的 `cancel` 对象及其前面的逗号。
+
+```json
+{
+  "name": "ruddan",
+  "type": 1,
+  "description": "在已授权的会话中使用 Ruddan",
+  "options": [
+    {"type": 1, "name": "help", "description": "查看命令用法，不启动任务"},
+    {"type": 1, "name": "run", "description": "向绑定的主机派活",
+      "options": [{"type": 3, "name": "task", "description": "要完成的任务", "required": true}]},
+    {"type": 1, "name": "status", "description": "查询自己在当前会话发起的任务",
+      "options": [{"type": 3, "name": "ref", "description": "R- 开头的任务编号", "required": false}]},
+    {"type": 1, "name": "approve", "description": "仅允许本次请求",
+      "options": [{"type": 3, "name": "code", "description": "审批请求中的标识", "required": true}]},
+    {"type": 1, "name": "reject", "description": "拒绝本次请求",
+      "options": [{"type": 3, "name": "code", "description": "审批请求中的标识", "required": true}]},
+    {"type": 1, "name": "cancel", "description": "撤回收件机上尚未同步的派活",
+      "options": [{"type": 3, "name": "ref", "description": "Q- 开头的排队编号", "required": true}]}
+  ]
+}
+```
+
+登记后在原频道输入 `/ruddan`，从菜单选择对应子命令。审批优先点击原请求上的按钮，勿把 `Q-` 排队号或 `R-` 任务号用作审批标识。开启隐私保护、未获授权或没有有效审批标识时，请到 Ruddan 核对待办。
+
 ## 身份、校验与去重
 
 - 校验 `X-Signature-Ed25519`、`X-Signature-Timestamp` 和原始字节，签名无效时返回 401。正常交互还要求 `application_id` 对应配置。交互的 `id` 作为同一绑定下的去重键。

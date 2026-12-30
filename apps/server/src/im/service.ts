@@ -3,6 +3,7 @@ import { RpcError, type EventEnvelope, type ImActivityState, type ThreadEventPay
 import type { CallbackRequest, Command, PlatformReply } from '@marina/im-gateway';
 import { platformGateway } from './gateway.ts';
 import { channelKey, deliveryRoute } from './topic.ts';
+import { commandHelp } from './command-guide.ts';
 import { pendingCheckpoint } from '../orchestrator/turn-checkpoint.ts';
 import { agentSpec } from '../managed.ts';
 import type { Orchestrator } from '../orchestrator/index.ts';
@@ -21,7 +22,6 @@ const messages = {
   started:['任务已交给智能体，可在 Ruddan 查看进度。','Task assigned. Follow progress in Ruddan.'],
   discarded:['主机已丢弃离线任务，智能体未启动。','The host discarded the offline task. No agent was started.'],
   replied:['已提交这次决定。','Decision submitted.'],
-  help:['用 ruddan run 加任务说明派活，用 ruddan status 查看自己的任务。审批请用对应的按钮或审批命令。','Send ruddan run followed by your task. Check your tasks with ruddan status. Use the approval on the corresponding request.'],
   stale:['请求已处理、过期或不可用，请在 Ruddan 查看。','This request is closed or unavailable. Check Ruddan.'],
   failed:['任务未能启动，请在 Ruddan 检查项目与智能体。','Could not start this task. Check the project and agent in Ruddan.'],
   busy:['机器人已达并发上限。本次任务未排队，请稍后重新派活。','This bot is at capacity. This task was not queued. Send it again later.'],
@@ -181,6 +181,7 @@ export class ChatBots {
     if (now-this.lastPruned>3600_000) { this.repo.prune(); this.lastPruned=now; }
     const db = this.repo.db;
     const {eventId,source}=eventKeys(event);
+    if (this.repo.guarded(id,eventId,source)) return reply;
     if (db.prepare('SELECT 1 FROM im_inputs WHERE binding=? AND event=?').get(id,eventId)) return reply;
     if (source && db.prepare('SELECT 1 FROM im_inputs WHERE binding=? AND source_message=?').get(id,source)) return reply;
     if (Number(db.prepare('SELECT count(*) AS n FROM im_inputs WHERE binding=? AND at>=?').get(id,now-60_000)?.n)>=60) {
@@ -273,7 +274,10 @@ export class ChatBots {
       }
       if (cmd.type==='status') {
         this.outbox.enqueue(b,input,'check:'+input.id,'status',cmd.privateAtReceipt ? '-' : cmd.taskRef??'*');
-      } else if (result!=='started') this.outbox.enqueue(b,input,'ack:'+input.id,'reply',say(b,cmd.type==='help'?'help':result));
+      } else if (result!=='started') {
+        const reply=cmd.type==='help' ? commandHelp(b,deliveryRoute(input.chat,b.chatIds)??undefined) : say(b,result);
+        this.outbox.enqueue(b,input,'ack:'+input.id,'reply',reply);
+      }
     });
   }
 

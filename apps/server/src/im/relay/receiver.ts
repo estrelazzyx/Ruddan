@@ -160,7 +160,7 @@ export class BotReceiver {
         .filter(o=>this.available(o.id) && choices.some(c=>c.id===o.id && c.revision===o.revision && c.privacy===o.privacy))
         .map(o=>o.label);
       const count=reason==='status' && !policy.private ? this.journal.pending(id,now,to).count : 0;
-      return feedback(reason,policy,count,key,other);
+      return feedback(reason,policy,count,key,other,to);
     },connecting.length ? this.settlePoll(connecting) : undefined);
   }
 

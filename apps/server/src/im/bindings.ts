@@ -149,6 +149,11 @@ export class Bindings {
       CREATE UNIQUE INDEX im_job_reference ON im_jobs(task_ref) WHERE task_ref IS NOT NULL;
       CREATE INDEX im_job_sender ON im_jobs(binding,revision,chat,actor);
       ALTER TABLE im_outputs ADD COLUMN expose_ref INTEGER NOT NULL DEFAULT 0;
+    `, `
+      CREATE TABLE im_run_guards (
+        input TEXT PRIMARY KEY, binding TEXT NOT NULL, event TEXT NOT NULL, source_message TEXT,
+        received INTEGER NOT NULL, ended INTEGER, UNIQUE(binding,event), UNIQUE(binding,source_message)
+      );
     `]);
   }
 
@@ -294,7 +299,7 @@ export class Bindings {
     const rule = this.current(edit);
     this.core.store.db.transaction(()=>{
       this.disable(rule.id);
-      for (const table of ['im_bindings','im_changes','im_inputs','im_outputs','im_jobs']) {
+      for (const table of ['im_bindings','im_changes','im_inputs','im_outputs','im_jobs','im_run_guards']) {
         this.db.prepare('DELETE FROM '+table+' WHERE '+(table === 'im_bindings' ? 'id' : 'binding')+'=?').run(rule.id);
       }
     });
@@ -307,6 +312,33 @@ export class Bindings {
       .run(this.core.now()-DAY).changes;
   }
 
+  // 原派活超过收发记录的保留期，仍须识别平台重复事件和同一消息的另一种事件。
+  guarded(binding:string,event:string,source:string|null) {
+    return !!this.db.prepare(`SELECT 1 FROM im_run_guards
+      WHERE (binding=? AND event=?) OR (binding=? AND source_message=?) LIMIT 1`)
+      .get(binding,event,binding,source);
+  }
+
+  private pruneInputs(now:number) {
+    const cutoff=now-HISTORY_WINDOW;
+    // 仅为跨过保留期的任务保存摘要。若任务已结束，按该任务最后处理的事件计时，
+    // 之后的私人对话不能续期。仍在运行时允许本机显示原始开始时间。
+    this.db.prepare(`INSERT OR IGNORE INTO im_run_guards(input,binding,event,source_message,received,ended)
+      SELECT i.id,i.binding,i.event,i.source_message,i.at,CASE WHEN j.active=0 THEN e.at END
+      FROM im_inputs i JOIN im_jobs j ON j.input=i.id
+      LEFT JOIN events e ON e.stream_id=j.thread AND e.seq=j.cursor
+      WHERE i.at<? AND i.action='run' AND i.state NOT IN ('queued','working')
+      AND (j.active=1 OR (j.outcome IS NOT NULL AND e.at>=? AND e.at>=i.at+?))`)
+      .run(cutoff,cutoff,HISTORY_WINDOW);
+    this.db.prepare(`UPDATE im_run_guards AS g SET ended=coalesce((
+      SELECT e.at FROM im_jobs j JOIN events e ON e.stream_id=j.thread AND e.seq=j.cursor
+      WHERE j.input=g.input AND j.outcome IS NOT NULL),?)
+      WHERE ended IS NULL AND NOT EXISTS (SELECT 1 FROM im_jobs WHERE input=g.input AND active=1)`).run(now);
+    this.db.prepare('DELETE FROM im_run_guards WHERE ended<?').run(cutoff);
+    this.db.prepare("DELETE FROM im_inputs WHERE at<? AND state NOT IN ('queued','working')").run(cutoff);
+    this.db.prepare('DELETE FROM im_jobs WHERE active=0 AND input NOT IN (SELECT id FROM im_inputs)').run();
+  }
+
   prune() {
     const now = this.core.now();
     this.expireOffline();
@@ -317,9 +349,8 @@ export class Bindings {
         (action IN ('approval','question','status') AND at<=?) OR
         (token IS NOT NULL AND NOT EXISTS (SELECT 1 FROM im_choices WHERE token=im_outputs.token))
       )`).run(now-CARD_TTL);
-    for (const table of ['im_inputs','im_outputs']) this.db.prepare(
-      "DELETE FROM "+table+" WHERE at<? AND state NOT IN ('queued','working')").run(now-HISTORY_WINDOW);
-    this.db.prepare('DELETE FROM im_jobs WHERE active=0 AND input NOT IN (SELECT id FROM im_inputs)').run();
+    this.db.prepare("DELETE FROM im_outputs WHERE at<? AND state NOT IN ('queued','working')").run(now-HISTORY_WINDOW);
+    this.core.store.db.transaction(()=>this.pruneInputs(now));
   }
 
   private view(rule: Rule): ImBinding {

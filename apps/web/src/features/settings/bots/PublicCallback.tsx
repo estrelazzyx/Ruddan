@@ -7,8 +7,8 @@ import { platforms } from './BotEditor.tsx';
 
 const configure:Record<ImPlatform,[string,string]>={
   telegram:[
-    '在 Bot API 的 setWebhook 中填写公网 URL，secret_token 使用这里的 Secret Token。allowed_updates 包含 message 和 callback_query。群内定向命令还需填写 Bot Username。',
-    'In setWebhook, use the public URL and set secret_token to your Secret Token. Include message and callback_query in allowed_updates. Set Bot Username for addressed group commands.',
+    '在 Bot API 的 setWebhook 中填写公网 URL，secret_token 使用这里的 Secret Token。allowed_updates 包含 message 和 callback_query。群内填写 Bot Username 后，可用 /ruddan@用户名 help 点名。',
+    'In setWebhook, use the public URL and set secret_token to your Secret Token. Include message and callback_query in allowed_updates. For groups, set Bot Username and use /ruddan@username help.',
   ],
   feishu:[
     '在「事件与回调」选择开发者服务器。把事件订阅和回调订阅都指向这个地址，分别添加 im.message.receive_v1 和 card.action.trigger。核对应用已发布和授权。',
@@ -23,8 +23,8 @@ const configure:Record<ImPlatform,[string,string]>={
     'In your custom app, set the URL, Token and EncodingAESKey for incoming messages. Allow GET verification and POST for messages and card events. Check member scope and trusted IPs.',
   ],
   slack:[
-    '将 Events API、Interactivity 和 /ruddan 命令的 Request URL 指向同一地址。按需订阅 app_mention 和 message.im，安装后将机器人加入频道。',
-    'Set the same Request URL for Events API, Interactivity and /ruddan. Subscribe to app_mention and message.im as needed. Install the bot and invite it to the channel.',
+    '将 Events API、Interactivity 和 /ruddan 命令的 Request URL 指向同一地址。按需订阅 app_mention 和 message.im。加入频道后，讨论串内先提及机器人再发 ruddan help。',
+    'Set the same Request URL for Events API, Interactivity and /ruddan. Subscribe to app_mention and message.im as needed. Invite the bot. In threads, mention it and type ruddan help.',
   ],
   discord:[
     '填写 Interactions Endpoint URL 并通过 PING。注册 /ruddan 应用命令及无参数的 help 子命令，再配置 run、status、approve、reject。请授予机器人查看频道和发消息权限。',
@@ -93,6 +93,9 @@ export function PublicCallback({bot,host}:{bot:ImBinding;host:string}) {
     <div className="m-bots__public" data-webhook-platform={p}>
       <b>{platforms(en)[p]} · {en?'Platform setup':'平台设置'}</b>
       <p>{configure[p][en?1:0]}</p>
+      {p==='discord' && relay && <p>{en?
+        'For withdrawal before sync, register /ruddan cancel with a required string option named ref for the Q- number.':
+        '如需同步前撤回，请注册 /ruddan cancel 子命令，添加必填字符串选项 ref，用来填写 Q- 开头的排队号。'}</p>}
       {!bot.enabled || !bot.credentialsReady ? <p>{en?'Enable this bot and check credentials first.':'请先核对凭据并启用机器人。'}</p> :
         relay && relay.state!=='online' ? <p>{en?'Wait for the receiver to connect before testing.':'请在收件机连接成功后再测试。'}</p> :
         <p>{en?'Use an allowed account and chat to send ':'在授权会话中用获准账号发送 '}

@@ -26,8 +26,8 @@ function HookInstructions({ item, host }: { item: TriggerView; host: string }) {
       }}>{en ? 'Copy' : '复制地址'}</Button>
     </div>
     {feedback && <small role="status">{feedback}</small>}
-    <p>{en ? 'POST up to 64 KiB of UTF-8. Reuse X-Ruddan-Event-Id for retries within 10 minutes.' :
-      '用 POST 发送最多 64 KiB 的 UTF-8 正文。重试时沿用 X-Ruddan-Event-Id，10 分钟内去重。'}</p>
+    <p>{en ? 'POST up to 64 KiB of UTF-8. Reuse X-Ruddan-Event-Id for retries. Duplicates are ignored for 10 minutes and while the original run is active or awaiting review.' :
+      '用 POST 发送最多 64 KiB 的 UTF-8 正文。重试沿用 X-Ruddan-Event-Id。10 分钟内会去重，原任务未结束或待核实时也不会重复派发。'}</p>
     {item.when.signed ? <>
       <p>{en ? 'Set X-Ruddan-Timestamp to Unix milliseconds. Compute the lowercase HMAC-SHA256 hex of the timestamp, a period and the original body bytes. Send it as X-Ruddan-Signature.' :
         'X-Ruddan-Timestamp 填 Unix 毫秒时间。按顺序拼接时间戳、半角句点和原始正文，用密钥计算 HMAC-SHA256，把小写十六进制结果放在 X-Ruddan-Signature。'}</p>

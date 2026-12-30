@@ -31,8 +31,9 @@ export function accept(repo: TriggerRepository, hook: string, revision: string, 
       now: () => now,
       seen: {
         has(id, at) {
+          const key = digest(id);
           return !!db.prepare(`SELECT 1 FROM trigger_seen WHERE ruleId=? AND (event=? OR receipt=?) AND expiry>?`)
-            .get(item.id, digest(id), receipt, at);
+            .get(item.id, key, receipt, at) || repo.protectedWebhook(item.id, key);
         },
         remember() { /* 验证通过且队列有容量时才持久化，避免让忙碌时的重试丢失。 */ },
       },
@@ -45,9 +46,11 @@ export function accept(repo: TriggerRepository, hook: string, revision: string, 
     if (!verdict.ok) return reject[verdict.reason];
     if (repo.full(item.id)) return 503;
     db.prepare('DELETE FROM trigger_seen WHERE expiry<=?').run(now);
-    db.prepare('INSERT INTO trigger_seen VALUES(?,?,?,?,?)')
-      .run(item.id, digest(verdict.eventId), receipt, now, now + 600001);
-    repo.enqueue(item, now, 'webhook', verdict.content);
+    const event = digest(verdict.eventId);
+    db.prepare('INSERT INTO trigger_seen VALUES(?,?,?,?,?)').run(item.id, event, receipt, now, now + 600001);
+    const runId = repo.enqueue(item, now, 'webhook', verdict.content);
+    // 只保留摘要和原运行编号，不延长正文或签名回执的存储周期。
+    db.prepare('INSERT INTO trigger_event_runs(event,runId) VALUES(?,?)').run(event, runId);
     return 202;
   });
 }
